@@ -263,20 +263,11 @@ export class OpenAIService {
               if (parsedData.object === 'thread.message') {
                 if (parsedData.content?.[0]?.text?.value) {
                   responseText = parsedData.content[0].text.value;
+                  resolved = true;
+                  resolve(responseText);
                   console.log('Resposta capturada:', responseText);
+                  return;
                 }
-              }
-
-              // Verifica se o run foi completado
-              if (
-                parsedData.object === 'thread.run' &&
-                parsedData.status === 'completed' &&
-                responseText &&
-                !resolved
-              ) {
-                resolved = true;
-                resolve(responseText);
-                return;
               }
             }
           } catch (error) {
