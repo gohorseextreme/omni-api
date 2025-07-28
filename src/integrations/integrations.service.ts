@@ -84,10 +84,11 @@ export class IntegrationsService {
 
       console.log("wabaIds", wabaIds)
       console.log("wabaIds[0]", wabaIds[0])
-      whatsappIntegrationDto.waba_id = wabaIds[0];
+      const wabaId = wabaIds[0][0]
+      whatsappIntegrationDto.waba_id = wabaId;
       const hookRes = await lastValueFrom(
         this.httpService.post(
-          `https://graph.facebook.com/v23.0/${wabaIds[0]}/subscribed_apps`,
+          `https://graph.facebook.com/v23.0/${wabaId}/subscribed_apps`,
           {
             override_callback_uri: 'https://api.vertify.com.br/webhook',
             subscribed_fields: ['messages'],
