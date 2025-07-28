@@ -1138,13 +1138,13 @@ export class TicketsService {
           buffer.workflow.workflowAgent?.llmAssistantId || 'gpt-4o-mini',
         );
 
-        console.log('llmAgentMessage', llmAgentMessage);
+        // console.log('llmAgentMessage', JSONllmAgentMessage);
 
-        await this.createAITicketMessage({
-          senderIdentifier: buffer.senderIdentifier,
-          content: JSON.parse(llmAgentMessage.messages[0].content),
-          ticketId: ticket.id,
-        });
+        // await this.createAITicketMessage({
+        //   senderIdentifier: buffer.senderIdentifier,
+        //   content: JSON.parse(llmAgentMessage.messages[0].content),
+        //   ticketId: ticket.id,
+        // });
       } catch (error) {
         console.error('Erro ao processar resposta da OpenAI:', error);
         // Em caso de erro, envia uma mensagem padrão
