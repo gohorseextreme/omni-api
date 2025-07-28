@@ -28,6 +28,8 @@ export class IntegrationsService {
   ): Promise<Integration> {
     console.log('entrou');
     let whatsappIntegrationDto: WhatsappIntegrationDto;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let phoneNumberRes: any;
     try {
       const { data } = await lastValueFrom(
         this.httpService.get(
@@ -107,7 +109,12 @@ export class IntegrationsService {
         console.log('hookData.error', hookData.error);
         throw new BadRequestException(hookData.error);
       }
-      console.log('hookData', hookData);
+
+      phoneNumberRes = await lastValueFrom(
+        this.httpService.get(
+          `https://graph.facebook.com/v22.0/${wabaId}/phone_numbers?access_token=${accessToken}`,
+        ),
+      );
     } catch (error) {
       console.log('Error:', error.message);
       throw new Error(error);
@@ -122,7 +129,10 @@ export class IntegrationsService {
       return integration;
     } else if (integration && !integration.active) {
       integration.active = true;
-      integration.config = whatsappIntegrationDto;
+      integration.config = {
+        ...whatsappIntegrationDto,
+        phoneNumbers: phoneNumberRes.data,
+      };
     } else {
       integration = this.integrationRepository.create({
         companyId: currentUser.companyId,
