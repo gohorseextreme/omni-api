@@ -1138,11 +1138,11 @@ export class TicketsService {
           buffer.workflow.workflowAgent?.llmAssistantId || 'gpt-4o-mini',
         );
 
-        console.log("llmAgentMessage", llmAgentMessage);
+        console.log('llmAgentMessage', llmAgentMessage);
 
         await this.createAITicketMessage({
           senderIdentifier: buffer.senderIdentifier,
-          content: llmAgentMessage.messages[0].content,
+          content: JSON.parse(llmAgentMessage.messages[0].content),
           ticketId: ticket.id,
         });
       } catch (error) {
@@ -1236,17 +1236,17 @@ export class TicketsService {
           ticket.companyId,
           IntegrationType.WHATSAPP,
         );
-        const integrationConfig = integration?.config as {
-          access_token: string,
-          waba_id: string
-        }
+      const integrationConfig = integration?.config as {
+        access_token: string;
+        waba_id: string;
+      };
       await lastValueFrom(
         this.httpService.post(
           `https://graph.facebook.com/v22.0/${integrationConfig.waba_id}/messages`,
           whatsappPayload,
           {
             headers: {
-              Authorization: `Bearer ${integrationConfig.access_token}`,
+              Authorization: `Bearer ${process.env.META_ACESS_TOKEN}`,
               'Content-Type': 'application/json',
             },
           },
