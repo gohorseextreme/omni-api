@@ -1247,7 +1247,7 @@ export class TicketsService {
           whatsappPayload,
           {
             headers: {
-              Authorization: `Bearer ${integrationConfig.access_token}`,
+              Authorization: `Bearer ${process.env.META_ACESS_TOKEN}`,
               'Content-Type': 'application/json',
             },
           },
