@@ -1134,6 +1134,14 @@ export class TicketsService {
           ticket.llmThreadId,
           buffer.workflow.workflowAgent?.llmAssistantId || 'gpt-4o-mini',
         );
+
+        console.log(llmAgentMessage.messages[0])
+
+        await this.createAITicketMessage({
+          senderIdentifier: buffer.senderIdentifier,
+          content: llmAgentMessage.messages[0].content,
+          ticketId: ticket.id,
+        });
       } catch (error) {
         console.error('Erro ao processar resposta da OpenAI:', error);
         // Em caso de erro, envia uma mensagem padrão
