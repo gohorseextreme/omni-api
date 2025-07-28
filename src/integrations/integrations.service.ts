@@ -82,6 +82,8 @@ export class IntegrationsService {
         throw new Error('Nenhuma conta de WhatsApp Business encontrada');
       }
 
+      console.log("wabaIds", wabaIds)
+      console.log("wabaIds[0]", wabaIds[0])
       whatsappIntegrationDto.waba_id = wabaIds[0];
       const hookRes = await lastValueFrom(
         this.httpService.post(
