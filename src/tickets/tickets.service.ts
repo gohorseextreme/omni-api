@@ -1138,7 +1138,7 @@ export class TicketsService {
           buffer.workflow.workflowAgent?.llmAssistantId || 'gpt-4o-mini',
         );
 
-        console.log(llmAgentMessage.messages[0]);
+        console.log("llmAgentMessage", llmAgentMessage);
 
         await this.createAITicketMessage({
           senderIdentifier: buffer.senderIdentifier,
