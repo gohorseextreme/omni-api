@@ -26,7 +26,7 @@ export class IntegrationsService {
     currentUser: User,
     code: string,
   ): Promise<Integration> {
-    console.log("entrou")
+    console.log('entrou');
     let whatsappIntegrationDto: WhatsappIntegrationDto;
     try {
       const { data } = await lastValueFrom(
@@ -38,12 +38,11 @@ export class IntegrationsService {
         ),
       );
 
-      
       if (data.error) {
-        console.log("data.error", data.error)
+        console.log('data.error', data.error);
         throw new BadRequestException(data.error);
       }
-      console.log("data", data)
+      console.log('data', data);
 
       const accessToken = data.access_token;
       whatsappIntegrationDto = new WhatsappIntegrationDto();
@@ -56,14 +55,14 @@ export class IntegrationsService {
             `&access_token=${process.env.META_ACESS_TOKEN}`,
         ),
       );
-      console.log("debugRes", debugRes)
+      console.log('debugRes', debugRes);
       const debugData = debugRes.data;
-      
+
       if (debugData.error) {
-        console.log("debugData.error", debugData.error)
+        console.log('debugData.error', debugData.error);
         throw new BadRequestException(debugData.error);
       }
-      console.log("debugData", debugData)
+      console.log('debugData', debugData);
 
       if (!debugData.data?.granular_scopes?.length) {
         throw new BadRequestException('No WABA accounts owned');
@@ -82,9 +81,9 @@ export class IntegrationsService {
         throw new Error('Nenhuma conta de WhatsApp Business encontrada');
       }
 
-      console.log("wabaIds", wabaIds)
-      console.log("wabaIds[0]", wabaIds[0])
-      const wabaId = wabaIds[0][0]
+      console.log('wabaIds', wabaIds);
+      console.log('wabaIds[0]', wabaIds[0]);
+      const wabaId = wabaIds[0][0];
       whatsappIntegrationDto.waba_id = wabaId;
       const hookRes = await lastValueFrom(
         this.httpService.post(
@@ -101,14 +100,14 @@ export class IntegrationsService {
           },
         ),
       );
-      console.log("hookRes", hookRes)
+      console.log('hookRes', hookRes);
       const hookData = hookRes.data;
 
       if (hookData.error) {
-        console.log("hookData.error", hookData.error)
+        console.log('hookData.error', hookData.error);
         throw new BadRequestException(hookData.error);
       }
-      console.log("hookData", hookData)
+      console.log('hookData', hookData);
     } catch (error) {
       console.log('Error:', error.message);
       throw new Error(error);
@@ -176,35 +175,15 @@ export class IntegrationsService {
 
     const { data } = await lastValueFrom(
       this.httpService.get(
-        `https://graph.facebook.com/v22.0/me?fields=businesses&access_token=${whatsappConfig.access_token}`,
+        `https://graph.facebook.com/v22.0/${whatsappConfig.waba_id}/phone_numbers?access_token=${whatsappConfig.access_token}`,
       ),
     );
 
     console.log('data', data);
 
-    for (const business of data.businesses.data) {
-      const { data: wabaData } = await lastValueFrom(
-        this.httpService.get(
-          `https://graph.facebook.com/v22.0/${business.id}/owned_whatsapp_business_accounts?access_token=${whatsappConfig.access_token}`,
-        ),
-      );
-
-      console.log('wabaData', wabaData);
-
-      for (const account of wabaData.data) {
-        const { data: phoneData } = await lastValueFrom(
-          this.httpService.get(
-            `https://graph.facebook.com/v22.0/${account.id}?fields=phone_numbers&access_token=${whatsappConfig.access_token}`,
-          ),
-        );
-
-        console.log('phoneData', phoneData);
-
-        if (phoneData.phone_numbers) {
-          for (const phone of phoneData.phone_numbers.data) {
-            response.push(phone);
-          }
-        }
+    for (const phoneNumber of data.data) {
+      if (phoneNumber.display_phone_number) {
+        response.push(phoneNumber.display_phone_number);
       }
     }
 
