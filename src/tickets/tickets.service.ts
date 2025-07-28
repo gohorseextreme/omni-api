@@ -37,6 +37,8 @@ import { S3Service } from 'src/integrations/aws/s3.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
 import { FindAllTicketsDto } from './dto/find-all-tickets.dto';
+import { IntegrationsService } from 'src/integrations/integrations.service';
+import { IntegrationType } from 'src/integrations/entities/integration.entity';
 
 interface MessageData {
   content: string;
@@ -80,6 +82,7 @@ export class TicketsService {
     private readonly workflowsService: WorkflowsService,
     private readonly s3Service: S3Service,
     private readonly eventEmitter: EventEmitter2,
+    private readonly integrationsService: IntegrationsService,
   ) {}
 
   /**
@@ -374,7 +377,7 @@ export class TicketsService {
         ticketId: ticket.id,
         senderName: ticket.agent?.name || currentUser.name,
         senderType: TicketMessageSender.AI,
-        senderIdentifier: 'OMNI',
+        senderIdentifier: 'OMNIFY',
         messageType: TicketMessageType.TEXT,
       });
       this.chatGateway.emitNewMessage(ticketMessage);
@@ -444,7 +447,7 @@ export class TicketsService {
       senderName: currentUser.name,
       ticketId,
       senderType: TicketMessageSender.USER,
-      senderIdentifier: 'OMNI',
+      senderIdentifier: 'OMNIFY',
       messageType: TicketMessageType.TEXT,
     });
 
@@ -1135,7 +1138,7 @@ export class TicketsService {
           buffer.workflow.workflowAgent?.llmAssistantId || 'gpt-4o-mini',
         );
 
-        console.log(llmAgentMessage.messages[0])
+        console.log(llmAgentMessage.messages[0]);
 
         await this.createAITicketMessage({
           senderIdentifier: buffer.senderIdentifier,
@@ -1228,13 +1231,22 @@ export class TicketsService {
       };
     }
     try {
+      const integration =
+        await this.integrationsService.findActiveIntegrationByCompanyIdAndType(
+          ticket.companyId,
+          IntegrationType.WHATSAPP,
+        );
+        const integrationConfig = integration?.config as {
+          access_token: string,
+          waba_id: string
+        }
       await lastValueFrom(
         this.httpService.post(
-          `https://graph.facebook.com/v19.0/${process.env.META_PHONE_NUMBER_ID}/messages`,
+          `https://graph.facebook.com/v22.0/${integrationConfig.waba_id}/messages`,
           whatsappPayload,
           {
             headers: {
-              Authorization: `Bearer ${process.env.META_ACESS_TOKEN}`,
+              Authorization: `Bearer ${integrationConfig.access_token}`,
               'Content-Type': 'application/json',
             },
           },
