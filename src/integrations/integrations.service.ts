@@ -53,7 +53,7 @@ export class IntegrationsService {
         this.httpService.get(
           `https://graph.facebook.com/v23.0/debug_token` +
             `?input_token=${accessToken}` +
-            `&access_token=${process.env.META_APP_SECRET}`,
+            `&access_token=${process.env.META_ACESS_TOKEN}`,
         ),
       );
       console.log("debugRes", debugRes)
