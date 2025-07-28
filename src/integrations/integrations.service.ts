@@ -65,7 +65,7 @@ export class IntegrationsService {
       }
       console.log("debugData", debugData)
 
-      if (!debugData.owned_business_accounts?.data?.length) {
+      if (!debugData.data?.granular_scopes?.length) {
         throw new BadRequestException('No WABA accounts owned');
       }
 
