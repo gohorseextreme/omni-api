@@ -37,9 +37,12 @@ export class IntegrationsService {
         ),
       );
 
+      
       if (data.error) {
+        console.log("data.error", data.error)
         throw new BadRequestException(data.error);
       }
+      console.log("data", data)
 
       const accessToken = data.access_token;
       whatsappIntegrationDto = new WhatsappIntegrationDto();
@@ -52,11 +55,14 @@ export class IntegrationsService {
             `&access_token=${process.env.META_APP_SECRET}`,
         ),
       );
+      console.log("debugRes", debugRes)
       const debugData = debugRes.data;
-
+      
       if (debugData.error) {
+        console.log("debugData.error", debugData.error)
         throw new BadRequestException(debugData.error);
       }
+      console.log("debugData", debugData)
 
       if (!debugData.owned_business_accounts?.data?.length) {
         throw new BadRequestException('No WABA accounts owned');
@@ -91,12 +97,16 @@ export class IntegrationsService {
           },
         ),
       );
+      console.log("hookRes", hookRes)
       const hookData = hookRes.data;
 
       if (hookData.error) {
+        console.log("hookData.error", hookData.error)
         throw new BadRequestException(hookData.error);
       }
+      console.log("hookData", hookData)
     } catch (error) {
+      console.log('Error:', error.message);
       throw new Error(error);
     }
 
