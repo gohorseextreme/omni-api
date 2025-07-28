@@ -26,6 +26,7 @@ export class IntegrationsService {
     currentUser: User,
     code: string,
   ): Promise<Integration> {
+    console.log("entrou")
     let whatsappIntegrationDto: WhatsappIntegrationDto;
     try {
       const { data } = await lastValueFrom(
