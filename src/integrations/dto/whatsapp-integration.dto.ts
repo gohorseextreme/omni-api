@@ -10,5 +10,5 @@ export class WhatsappIntegrationDto {
   waba_id: string;
 
   @IsOptional()
-  phoneNumbers: object[]
+  phoneNumbers: { data: { id: string }[] };
 }

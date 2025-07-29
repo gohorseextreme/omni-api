@@ -1239,12 +1239,12 @@ export class TicketsService {
       const integrationConfig = integration?.config as {
         access_token: string;
         waba_id: string;
-        phoneNumbers: { id: string }[];
+        phoneNumbers: { data: { id: string }[] };
       };
-      console.log("integrationConfig", integrationConfig)
+      console.log('integrationConfig', integrationConfig);
       await lastValueFrom(
         this.httpService.post(
-          `https://graph.facebook.com/v22.0/${integrationConfig.phoneNumbers[0].id}/messages`,
+          `https://graph.facebook.com/v22.0/${integrationConfig.phoneNumbers.data[0].id}/messages`,
           whatsappPayload,
           {
             headers: {
