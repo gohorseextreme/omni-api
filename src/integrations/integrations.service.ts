@@ -138,7 +138,10 @@ export class IntegrationsService {
         companyId: currentUser.companyId,
         type: IntegrationType.WHATSAPP,
         active: true,
-        config: whatsappIntegrationDto,
+        config: {
+          ...whatsappIntegrationDto,
+          phoneNumbers: phoneNumberRes.data,
+        },
       });
     }
 
