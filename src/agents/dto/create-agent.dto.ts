@@ -38,11 +38,11 @@ export class ProductOrServiceKnowledgeBaseDto {
 
   @IsString()
   @IsNotEmpty()
-  ctaType: string;
+  cta_type: string;
 
   @IsString()
   @IsNotEmpty()
-  ctaUrl: string;
+  cta_url: string;
 }
 
 export class CreateAgentDto {

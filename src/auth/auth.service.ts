@@ -16,6 +16,7 @@ import { ForgotPasswordToken } from './entities/forgot-password-tokens.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThan, Repository } from 'typeorm';
 import { RecoverPasswordDto } from './dto/recover-password.dto';
+import { SubscriptionService } from 'src/subscription/subscription.service';
 
 @Injectable()
 export class AuthService {
@@ -24,19 +25,23 @@ export class AuthService {
     private companiesService: CompaniesService,
     private jwtService: JwtService,
     private httpService: HttpService,
+    private readonly subscriptionService: SubscriptionService,
     @InjectRepository(ForgotPasswordToken)
     private forgotPasswordTokenRepository: Repository<ForgotPasswordToken>,
   ) {}
 
+  /**
+   * Sign up a new user and create a new company
+   * @param signUpDto - The sign up data
+   * @returns The access token and the user
+   */
   async signUp(
     signUpDto: SignUpDto,
   ): Promise<{ access_token: string; user: User }> {
-    // Validar se as senhas coincidem
     if (signUpDto.password !== signUpDto.passwordConfirmation) {
       throw new BadRequestException('As senhas não coincidem');
     }
 
-    // Verificar se o usuário já existe
     const existingUser = await this.usersService.findOneByEmail(
       signUpDto.email,
     );
@@ -44,10 +49,10 @@ export class AuthService {
       throw new BadRequestException('Usuário já existe com este email');
     }
 
-    // Criar a empresa primeiro
+    // Create the company first
     const company = await this.companiesService.createCompany({
       name: signUpDto.company.name,
-      email: signUpDto.email, // usando o email do usuário
+      email: signUpDto.email,
       streetName: signUpDto.company.address.streetName,
       streetNumber: signUpDto.company.address.streetNumber,
       city: signUpDto.company.address.city,
@@ -55,7 +60,7 @@ export class AuthService {
       phone: signUpDto.company.phone,
     });
 
-    // Criar o usuário administrador
+    // Create the admin user
     const fullName = `${signUpDto.firstName} ${signUpDto.lastName}`;
     const user = await this.usersService.create(
       {
@@ -72,10 +77,13 @@ export class AuthService {
       company.id,
     );
 
-    // Enviar email de boas vindas
+    // Start free trial
+    await this.subscriptionService.startFreeTrial(company.id);
+
+    // Send welcome email
     await this.sendWelcomeEmail(user.email, signUpDto.firstName);
 
-    // Gerar token JWT
+    // Generate JWT token
     const payload = {
       id: user.id,
       name: user.name,
@@ -97,6 +105,12 @@ export class AuthService {
     };
   }
 
+  /**
+   * Sign in a user
+   * @param email - The user's email
+   * @param pass - The user's password
+   * @returns The access token
+   */
   async signIn(email: string, pass: string): Promise<{ access_token: string }> {
     const user = await this.usersService.findOneByEmail(email);
     if (!user) {
@@ -126,6 +140,11 @@ export class AuthService {
     };
   }
 
+  /**
+   * Forgot password
+   * @param forgotPasswordDto - The forgot password data
+   * @returns The message
+   */
   async forgotPassword(forgotPasswordDto: ForgotPasswordDto) {
     const user = await this.usersService.findOneByEmail(
       forgotPasswordDto.email,
@@ -135,10 +154,16 @@ export class AuthService {
     }
 
     const existingToken = await this.forgotPasswordTokenRepository.findOne({
-      where: { email: user.email, used: false, expiresAt: MoreThan(new Date()) },
+      where: {
+        email: user.email,
+        used: false,
+        expiresAt: MoreThan(new Date()),
+      },
     });
     if (existingToken) {
-      throw new BadRequestException('Já existe um token de recuperação de senha para este usuário');
+      throw new BadRequestException(
+        'Já existe um token de recuperação de senha para este usuário',
+      );
     }
 
     const token = await this.jwtService.signAsync({ email: user.email });
@@ -152,6 +177,11 @@ export class AuthService {
     await this.sendResetPasswordEmail(user.email, resetPasswordUrl);
   }
 
+  /**
+   * Recover password
+   * @param recoverPasswordDto - The recover password data
+   * @returns The message
+   */
   async recoverPassword(recoverPasswordDto: RecoverPasswordDto) {
     const forgotPasswordToken =
       await this.forgotPasswordTokenRepository.findOne({
@@ -181,6 +211,12 @@ export class AuthService {
     return { message: 'Senha atualizada com sucesso' };
   }
 
+  /**
+   * Send welcome email
+   * @param email - The user's email
+   * @param firstName - The user's first name
+   * @returns The message
+   */
   private async sendWelcomeEmail(email: string, firstName: string) {
     const response = await lastValueFrom(
       this.httpService.post(
@@ -194,6 +230,12 @@ export class AuthService {
     return response.data;
   }
 
+  /**
+   * Send reset password email
+   * @param email - The user's email
+   * @param resetPasswordUrl - The reset password url
+   * @returns The message
+   */
   private async sendResetPasswordEmail(
     email: string,
     resetPasswordUrl: string,

@@ -1241,7 +1241,7 @@ export class TicketsService {
         waba_id: string;
         phoneNumbers: { data: { id: string }[] };
       };
-      console.log('integrationConfig', integrationConfig);
+
       await lastValueFrom(
         this.httpService.post(
           `https://graph.facebook.com/v22.0/${integrationConfig.phoneNumbers.data[0].id}/messages`,

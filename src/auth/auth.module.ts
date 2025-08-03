@@ -15,12 +15,14 @@ import { Company } from 'src/companies/entities/company.entity';
 import { HttpModule } from '@nestjs/axios';
 import { TicketsModule } from 'src/tickets/tickets.module';
 import { ForgotPasswordToken } from './entities/forgot-password-tokens.entity';
+import { SubscriptionModule } from 'src/subscription/subscription.module';
 @Module({
   imports: [
     ConfigModule,
     UsersModule,
     CompaniesModule,
     UtilsModule,
+    SubscriptionModule,
     HttpModule,
     forwardRef(() => TicketsModule),
     JwtModule.registerAsync({

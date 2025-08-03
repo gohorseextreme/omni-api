@@ -15,9 +15,9 @@ import { VeraiModule } from './verai/verai.module';
 import { TeamsModule } from './teams/teams.module';
 import { UtilsModule } from './utils/utils.module';
 import { AnalyticsModule } from './analytics/analytics.module';
-import { BillingModule } from './billing/billing.module';
 import { WorkflowsModule } from './workflows/workflows.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { SubscriptionModule } from './subscription/subscription.module';
 
 @Module({
   imports: [
@@ -48,8 +48,8 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
     TeamsModule,
     UtilsModule,
     AnalyticsModule,
-    BillingModule,
     WorkflowsModule,
+    SubscriptionModule,
   ],
   controllers: [AppController],
   providers: [AppService],

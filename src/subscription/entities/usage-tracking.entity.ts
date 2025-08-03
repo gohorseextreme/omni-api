@@ -1,0 +1,43 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  CreateDateColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
+import { Subscription } from './subscription.entity';
+
+export enum Feature {
+  TICKETS = 'TICKETS',
+  AGENTS = 'AGENTS',
+  INTEGRATIONS = 'INTEGRATIONS',
+}
+
+@Entity('usage_trackings')
+export class UsageTracking {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  feature: Feature;
+
+  @Column({ name: 'current_usage' })
+  currentUsage: number;
+
+  @Column({ name: 'usage_limit' })
+  usageLimit: number;
+
+  @Column({ name: 'company_id' })
+  companyId: number;
+
+  @Column({ name: 'subscription_id' })
+  subscriptionId: number;
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
+
+  @ManyToOne(() => Subscription, (subscription) => subscription.id)
+  @JoinColumn({ name: 'subscription_id' })
+  subscription: Subscription;
+}
