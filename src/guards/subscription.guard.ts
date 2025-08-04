@@ -1,5 +1,10 @@
-import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
-import { SubscriptionService } from '../services/subscription.service';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+} from '@nestjs/common';
+import { SubscriptionService } from '../subscription/subscription.service';
 
 @Injectable()
 export class SubscriptionGuard implements CanActivate {
@@ -13,12 +18,15 @@ export class SubscriptionGuard implements CanActivate {
       throw new ForbiddenException('Usuário não autenticado ou sem empresa');
     }
 
-    const hasActiveSubscription = await this.subscriptionService.hasActiveSubscription(user.companyId);
-    
+    const hasActiveSubscription =
+      await this.subscriptionService.hasActiveSubscription(user.companyId);
+
     if (!hasActiveSubscription) {
-      throw new ForbiddenException('Assinatura inativa. Atualize seu plano para continuar usando o serviço.');
+      throw new ForbiddenException(
+        'Assinatura inativa. Atualize seu plano para continuar usando o serviço.',
+      );
     }
 
     return true;
   }
-} 
+}

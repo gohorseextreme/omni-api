@@ -15,8 +15,8 @@ import { User } from 'src/users/entities/user.entity';
 import { VeraiModule } from 'src/verai/verai.module';
 import { TeamsModule } from 'src/teams/teams.module';
 import { IntegrationsModule } from 'src/integrations/integrations.module';
-import { BillingModule } from 'src/billing/billing.module';
 import { WorkflowsModule } from 'src/workflows/workflows.module';
+import { SubscriptionModule } from 'src/subscription/subscription.module';
 
 @Module({
   imports: [
@@ -30,8 +30,8 @@ import { WorkflowsModule } from 'src/workflows/workflows.module';
     VeraiModule,
     TeamsModule,
     IntegrationsModule,
-    BillingModule,
     WorkflowsModule,
+    SubscriptionModule
   ],
   controllers: [WebhookController],
   providers: [TicketsService, ChatGateway],

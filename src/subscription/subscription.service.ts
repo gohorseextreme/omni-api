@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { Repository } from 'typeorm';
 import {
   PlanType,
@@ -18,6 +22,7 @@ export class SubscriptionService {
     @InjectRepository(UsageTracking)
     private usageTrackingRepository: Repository<UsageTracking>,
   ) {}
+
 
   async create(
     createSubscriptionDto: CreateSubscriptionDto,
@@ -51,10 +56,57 @@ export class SubscriptionService {
     }
   }
 
+  async getSubscriptions(companyId: number): Promise<Subscription[]> {
+    return await this.subscriptionRepository.find({
+      where: { companyId },
+      relations: ['usageTrackings'],
+    });
+  }
+
+  async findActiveByCompanyId(companyId: number): Promise<Subscription | null> {
+    try {
+      return await this.subscriptionRepository.findOne({
+        where: { companyId, status: SubscriptionStatus.ACTIVE },
+        relations: ['usageTrackings'],
+      });
+    } catch (error) {
+      throw new InternalServerErrorException(error.message);
+    }
+  }
+
+  async hasActiveSubscription(companyId: number): Promise<boolean> {
+    const subscription = await this.findActiveByCompanyId(companyId);
+    return !!subscription && subscription.currentPeriodEnd > new Date();
+  }
+
+  async checkUsageLimit(companyId: number, feature: Feature): Promise<boolean> {
+    const subscription = await this.findActiveByCompanyId(companyId);
+    if (!subscription) {
+      throw new ForbiddenException('Nenhuma assinatura ativa encontrada');
+    }
+
+    const usageFeature = subscription.usageTrackings.find(
+      (usageTracking) => usageTracking.feature === feature,
+    );
+    if (!usageFeature) {
+      throw new ForbiddenException(`Feature ${feature} não encontrada`);
+    }
+
+    if (usageFeature.isUnlimited) {
+      return true;
+    }
+
+    if (usageFeature.currentUsage >= usageFeature.usageLimit) {
+      throw new ForbiddenException(`Limite de ${feature} excedido`);
+    }
+
+    return true;
+  }
+
   /**
    * Start free trial for the company
-   * @param companyId 
-   * @returns 
+   * @param companyId
+   * @returns
    */
   async startFreeTrial(companyId: number): Promise<Subscription> {
     const freeTrialDto: CreateSubscriptionDto = {

@@ -1,3 +1,4 @@
+import { Company } from 'src/companies/entities/company.entity';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -6,6 +7,8 @@ import {
   DeleteDateColumn,
   Column,
   OneToMany,
+  OneToOne,
+  JoinColumn,
 } from 'typeorm';
 import { UsageTracking } from './usage-tracking.entity';
 
@@ -73,4 +76,8 @@ export class Subscription {
 
   @OneToMany(() => UsageTracking, (usageTracking) => usageTracking.subscription)
   usageTrackings: UsageTracking[];
+
+  @OneToOne(() => Company, (company) => company.subscription)
+  @JoinColumn({ name: 'company_id' })
+  company: Company;
 }

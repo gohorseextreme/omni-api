@@ -12,7 +12,7 @@ import {
 } from 'typeorm';
 import { Team } from 'src/teams/entities/teams.entity';
 import { User } from 'src/users/entities/user.entity';
-import { Subscription } from 'src/billing/entities/subscription.entity';
+import { Subscription } from 'src/subscription/entities/subscription.entity';
 
 @Entity('companies')
 export class Company {
@@ -50,10 +50,10 @@ export class Company {
   deletedAt: Date;
 
   @OneToMany(() => Ticket, (ticket) => ticket.company)
-  ticket: Ticket[];
+  tickets: Ticket[];
 
   @OneToMany(() => Integration, (integration) => integration.company)
-  integration: Integration[];
+  integrations: Integration[];
 
   @OneToMany(() => Team, (team) => team.company)
   teams: Team[];

@@ -4,9 +4,15 @@ import { SubscriptionController } from './subscription.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Subscription } from './entities/subscription.entity';
 import { UsageTracking } from './entities/usage-tracking.entity';
+import { JwtModule } from '@nestjs/jwt';
+import { StripeModule } from '../integrations/stripe/stripe.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Subscription, UsageTracking])],
+  imports: [
+    TypeOrmModule.forFeature([Subscription, UsageTracking]),
+    JwtModule,
+    StripeModule,
+  ],
   providers: [SubscriptionService],
   controllers: [SubscriptionController],
   exports: [SubscriptionService],

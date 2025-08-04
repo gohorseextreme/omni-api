@@ -28,6 +28,9 @@ export class UsageTracking {
   @Column({ name: 'usage_limit' })
   usageLimit: number;
 
+  @Column({ name: 'is_unlimited' })
+  isUnlimited: boolean;
+
   @Column({ name: 'company_id' })
   companyId: number;
 

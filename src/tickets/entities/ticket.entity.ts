@@ -91,7 +91,7 @@ export class Ticket {
   @OneToMany(() => TicketMessage, (ticketMessage) => ticketMessage.ticket)
   ticketMessages: TicketMessage[];
 
-  @ManyToOne(() => Company, (company) => company.ticket)
+  @ManyToOne(() => Company, (company) => company.tickets)
   @JoinColumn({ name: 'company_id' })
   company: Company;
 

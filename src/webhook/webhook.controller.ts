@@ -1,28 +1,23 @@
-import { 
-  Controller, 
-  Post, 
-  Headers, 
-  Body, 
-  Get, 
-  Query, 
-  HttpCode, 
-  HttpStatus, 
+import {
+  Controller,
+  Post,
+  Headers,
+  Body,
+  Get,
+  Query,
   Logger,
+  UseGuards,
 } from '@nestjs/common';
 import { WhatsappWebhookDto } from './dto/handle-incoming-message.dto';
 import { TicketsService } from '../tickets/tickets.service';
-import { StripeService } from 'src/billing/services/stripe.service';
-import { StripeWebhookService } from 'src/billing/services/stripe-webhook.service';
+import { SubscriptionGuard } from 'src/guards/subscription.guard';
+import { UsageLimitGuard } from 'src/guards/usage-limit.guard';
 
 @Controller('webhook')
 export class WebhookController {
   private readonly logger = new Logger(WebhookController.name);
 
-  constructor(
-    private readonly ticketsService: TicketsService,
-    private readonly stripeService: StripeService,
-    private readonly stripeWebhookService: StripeWebhookService,
-  ) {}
+  constructor(private readonly ticketsService: TicketsService) {}
 
   // WhatsApp webhook verification
   @Get()
@@ -45,6 +40,7 @@ export class WebhookController {
   }
 
   // WhatsApp incoming messages
+  @UseGuards(SubscriptionGuard, UsageLimitGuard)
   @Post()
   async handleIncomingMessage(
     @Headers('x-hub-signature-256') signature: string,
@@ -52,37 +48,5 @@ export class WebhookController {
   ) {
     console.log('body', JSON.stringify(body, null, 2));
     return await this.ticketsService.handleIncomingMessage(body);
-  }
-
-  // Stripe webhook
-  @Post('stripe')
-  @HttpCode(HttpStatus.OK)
-  async handleStripeWebhook(
-    @Body() payload: Buffer,
-    @Headers('stripe-signature') signature: string,
-  ) {
-    console.log('payload', payload);
-    if (!payload) {
-      this.logger.error('No payload received');
-      return;
-    }
-    
-    let event;
-    
-    try {
-      event = this.stripeService.constructEvent(payload, signature);
-    } catch (error) {
-      this.logger.error(`Webhook signature verification failed: ${error.message}`);
-      return;
-    }
-
-    // Delegar todo o processamento para o serviço dedicado
-    try {
-      await this.stripeWebhookService.processWebhookEvent(event);
-    } catch (error) {
-      this.logger.error(`Error processing webhook: ${error.message}`);
-    }
-
-    return { received: true };
   }
 }

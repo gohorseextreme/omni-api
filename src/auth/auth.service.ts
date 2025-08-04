@@ -17,6 +17,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThan, Repository } from 'typeorm';
 import { RecoverPasswordDto } from './dto/recover-password.dto';
 import { SubscriptionService } from 'src/subscription/subscription.service';
+import { StripeService } from 'src/integrations/stripe/stripe.service';
 
 @Injectable()
 export class AuthService {
@@ -26,6 +27,7 @@ export class AuthService {
     private jwtService: JwtService,
     private httpService: HttpService,
     private readonly subscriptionService: SubscriptionService,
+    private readonly stripeService: StripeService,
     @InjectRepository(ForgotPasswordToken)
     private forgotPasswordTokenRepository: Repository<ForgotPasswordToken>,
   ) {}
@@ -79,6 +81,9 @@ export class AuthService {
 
     // Start free trial
     await this.subscriptionService.startFreeTrial(company.id);
+
+    // Create customer on Stripe
+    await this.stripeService.createCustomer(fullName, signUpDto.email);
 
     // Send welcome email
     await this.sendWelcomeEmail(user.email, signUpDto.firstName);

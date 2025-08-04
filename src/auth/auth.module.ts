@@ -16,6 +16,7 @@ import { HttpModule } from '@nestjs/axios';
 import { TicketsModule } from 'src/tickets/tickets.module';
 import { ForgotPasswordToken } from './entities/forgot-password-tokens.entity';
 import { SubscriptionModule } from 'src/subscription/subscription.module';
+import { StripeModule } from 'src/integrations/stripe/stripe.module';
 @Module({
   imports: [
     ConfigModule,
@@ -24,6 +25,7 @@ import { SubscriptionModule } from 'src/subscription/subscription.module';
     UtilsModule,
     SubscriptionModule,
     HttpModule,
+    StripeModule,
     forwardRef(() => TicketsModule),
     JwtModule.registerAsync({
       imports: [ConfigModule],

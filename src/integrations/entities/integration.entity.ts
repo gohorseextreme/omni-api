@@ -46,7 +46,7 @@ export class Integration {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
-  @ManyToOne(() => Company, (company) => company.integration)
+  @ManyToOne(() => Company, (company) => company.integrations)
   @JoinColumn({ name: 'company_id' })
   company: Company;
 }
