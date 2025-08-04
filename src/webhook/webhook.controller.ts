@@ -6,12 +6,9 @@ import {
   Get,
   Query,
   Logger,
-  UseGuards,
 } from '@nestjs/common';
 import { WhatsappWebhookDto } from './dto/handle-incoming-message.dto';
 import { TicketsService } from '../tickets/tickets.service';
-import { SubscriptionGuard } from 'src/guards/subscription.guard';
-import { UsageLimitGuard } from 'src/guards/usage-limit.guard';
 
 @Controller('webhook')
 export class WebhookController {
@@ -40,7 +37,6 @@ export class WebhookController {
   }
 
   // WhatsApp incoming messages
-  @UseGuards(SubscriptionGuard, UsageLimitGuard)
   @Post()
   async handleIncomingMessage(
     @Headers('x-hub-signature-256') signature: string,
