@@ -9,7 +9,7 @@ export class MailerLiteService {
 
   constructor() {
     this.mailerLite = new MailerLite({
-      api_key: '2025-05-28.basil',
+      api_key: process.env.MAILERLITE_API_KEY || '',
     });
   }
 
