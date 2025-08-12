@@ -18,6 +18,7 @@ import { MoreThan, Repository } from 'typeorm';
 import { RecoverPasswordDto } from './dto/recover-password.dto';
 import { SubscriptionService } from 'src/subscription/subscription.service';
 import { StripeService } from 'src/integrations/stripe/stripe.service';
+import { MailerLiteService } from 'src/integrations/mailerlite/mailerlite.service';
 
 @Injectable()
 export class AuthService {
@@ -28,6 +29,7 @@ export class AuthService {
     private httpService: HttpService,
     private readonly subscriptionService: SubscriptionService,
     private readonly stripeService: StripeService,
+    private readonly mailerLiteSerivce: MailerLiteService,
     @InjectRepository(ForgotPasswordToken)
     private forgotPasswordTokenRepository: Repository<ForgotPasswordToken>,
   ) {}
@@ -80,13 +82,25 @@ export class AuthService {
     );
 
     // Start free trial
-    await this.subscriptionService.startFreeTrial(company.id);
+    const trial = await this.subscriptionService.startFreeTrial(company.id);
 
     // Create customer on Stripe
     await this.stripeService.createCustomer(fullName, signUpDto.email);
 
     // Send welcome email
-    await this.sendWelcomeEmail(user.email, signUpDto.firstName);
+    await this.mailerLiteSerivce.createSubscriber({
+      email: signUpDto.email,
+      fields: {
+        name: signUpDto.firstName,
+        last_name: signUpDto.lastName,
+        company: signUpDto.company.name,
+        z_i_p: signUpDto.address.zipCode,
+        trialend: trial.trialEnd,
+        state: signUpDto.address.state,
+        phone: signUpDto.phone,
+      },
+      groups: ['162467480850138283']
+    })
 
     // Generate JWT token
     const payload = {
@@ -214,25 +228,6 @@ export class AuthService {
       recoverPasswordDto.password,
     );
     return { message: 'Senha atualizada com sucesso' };
-  }
-
-  /**
-   * Send welcome email
-   * @param email - The user's email
-   * @param firstName - The user's first name
-   * @returns The message
-   */
-  private async sendWelcomeEmail(email: string, firstName: string) {
-    const response = await lastValueFrom(
-      this.httpService.post(
-        'https://n8n.vertify.com.br/webhook/5439fb6a-5fc6-45eb-8358-06e8aa67b891',
-        {
-          email,
-          firstName,
-        },
-      ),
-    );
-    return response.data;
   }
 
   /**
