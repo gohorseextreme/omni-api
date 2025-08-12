@@ -5,6 +5,7 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
+  UpdateDateColumn,
 } from 'typeorm';
 import { Subscription } from './subscription.entity';
 
@@ -39,6 +40,9 @@ export class UsageTracking {
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt: Date;
 
   @ManyToOne(() => Subscription, (subscription) => subscription.id)
   @JoinColumn({ name: 'subscription_id' })

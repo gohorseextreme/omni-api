@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import Stripe from 'stripe';
 
 @Injectable()
@@ -6,7 +6,7 @@ export class StripeService {
   private readonly stripe: Stripe;
 
   constructor() {
-    this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", {
+    this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
       apiVersion: '2025-05-28.basil',
     });
   }
@@ -27,8 +27,40 @@ export class StripeService {
   }
 
   async handleWebhook(signature: string, payload: Buffer) {
-    // You should configure a webhook endpoint secret in your .env file
-    const secret = process.env.STRIPE_WEBHOOK_SECRET;
-    return this.stripe.webhooks.constructEvent(payload, signature, secret || "");
+    try {
+      // You should configure a webhook endpoint secret in your .env file
+      const secret = process.env.STRIPE_WEBHOOK_SECRET;
+      return this.stripe.webhooks.constructEvent(
+        payload,
+        signature,
+        secret || '',
+      );
+    } catch (error) {
+      throw new InternalServerErrorException(error.message);
+    }
+  }
+
+  async createCheckoutSession(
+    companyId: number,
+    price: string,
+    quantity: number | undefined = 1,
+  ): Promise<Stripe.Checkout.Session> {
+    try {
+      return await this.stripe.checkout.sessions.create({
+        success_url: 'https://vertify.com.br/sign-in',
+        mode: 'subscription',
+        line_items: [
+          {
+            price,
+            quantity,
+          },
+        ],
+        metadata: {
+          companyId: companyId.toString(),
+        }
+      });
+    } catch (error) {
+      throw new InternalServerErrorException(error.message);
+    }
   }
 }

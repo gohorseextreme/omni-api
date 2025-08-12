@@ -11,12 +11,18 @@ import { IntegrationsService } from './integrations.service';
 import { AuthGuard } from 'src/guards/auth.guard';
 import { IntegrationType } from './entities/integration.entity';
 import { FreshdeskIntegrationDto } from './dto/freshdesk-integration.dto';
+import { FeatureFlag } from 'src/decorators/feature.decorator';
+import { Feature } from 'src/subscription/entities/usage-tracking.entity';
+import { SubscriptionGuard } from 'src/guards/subscription.guard';
+import { UsageLimitGuard } from 'src/guards/usage-limit.guard';
 
 @UseGuards(AuthGuard)
 @Controller('integrations')
 export class IntegrationsController {
   constructor(private readonly integrationsService: IntegrationsService) {}
 
+  @FeatureFlag(Feature.INTEGRATIONS)
+  @UseGuards(SubscriptionGuard, UsageLimitGuard)
   @Post('whatsapp')
   async whatsappIntegration(@Request() req, @Body() body: { code: string }) {
     return await this.integrationsService.whatsappIntegration(

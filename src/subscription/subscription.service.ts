@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import {
+  PeriodType,
   PlanType,
   Subscription,
   SubscriptionStatus,
@@ -13,16 +16,36 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { Feature, UsageTracking } from './entities/usage-tracking.entity';
 import { CreateUsageTrackingDto } from './dto/create-usage-tracking.dto';
+import { CreateCheckoutSessionDto } from './dto/create-checkout-session.dto';
+import { StripeService } from 'src/integrations/stripe/stripe.service';
+import Stripe from 'stripe';
+import { Payment, PaymentStatus } from './entities/payments.entity';
 
 @Injectable()
 export class SubscriptionService {
+  private readonly logger = new Logger(SubscriptionService.name);
+  private readonly PRICE_ID_ESSENTIALS_YEARLY =
+    'price_1RWIw8RtDcKQ7vAif0Sc2PX0';
+  private readonly PRICE_ID_ESSENTIALS_MONTHLY =
+    'price_1RWIw8RtDcKQ7vAiNu7UTstJ';
+  private readonly PRICE_ID_PROFESSIONAL_YEARLY =
+    'price_1RWIw8RtDcKQ7vAif0Sc2PX0';
+  private readonly PRICE_ID_PROFESSIONAL_MONTHLY =
+    'price_1RWIw8RtDcKQ7vAif0Sc2PX0';
+  private readonly PRICE_ID_ENTERPRISE_YEARLY =
+    'price_1RvJ6wRtDcKQ7vAivF4Spfhj';
+  private readonly PRICE_ID_ENTERPRISE_MONTHLY =
+    'price_1RvJ6xRtDcKQ7vAiWRulXqJs';
+
   constructor(
     @InjectRepository(Subscription)
     private subscriptionRepository: Repository<Subscription>,
     @InjectRepository(UsageTracking)
     private usageTrackingRepository: Repository<UsageTracking>,
+    @InjectRepository(Payment)
+    private paymentRepository: Repository<Payment>,
+    private readonly stripeService: StripeService,
   ) {}
-
 
   async create(
     createSubscriptionDto: CreateSubscriptionDto,
@@ -56,11 +79,15 @@ export class SubscriptionService {
     }
   }
 
-  async getSubscriptions(companyId: number): Promise<Subscription[]> {
-    return await this.subscriptionRepository.find({
-      where: { companyId },
-      relations: ['usageTrackings'],
-    });
+  async getSubscription(companyId: number): Promise<Subscription | null> {
+    try {
+      return await this.subscriptionRepository.findOne({
+        where: { companyId },
+        relations: ['usageTrackings'],
+      });
+    } catch (error) {
+      throw new InternalServerErrorException(error.message);
+    }
   }
 
   async findActiveByCompanyId(companyId: number): Promise<Subscription | null> {
@@ -76,7 +103,7 @@ export class SubscriptionService {
 
   async hasActiveSubscription(companyId: number): Promise<boolean> {
     const subscription = await this.findActiveByCompanyId(companyId);
-    return !!subscription && subscription.currentPeriodEnd > new Date();
+    return !!subscription && subscription.status === SubscriptionStatus.ACTIVE;
   }
 
   async checkUsageLimit(companyId: number, feature: Feature): Promise<boolean> {
@@ -103,6 +130,27 @@ export class SubscriptionService {
     return true;
   }
 
+  async updateUsage(feature: Feature, companyId: number) {
+    const subscription = await this.findActiveByCompanyId(companyId);
+
+    if (!subscription) {
+      throw new BadRequestException('Nenhuma assinatura ativa');
+    }
+    try {
+      await this.usageTrackingRepository.update(
+        {
+          companyId,
+          feature,
+        },
+        {
+          currentUsage: () => `currentUsage + 1`,
+        },
+      );
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
+  }
+
   /**
    * Start free trial for the company
    * @param companyId
@@ -111,6 +159,7 @@ export class SubscriptionService {
   async startFreeTrial(companyId: number): Promise<Subscription> {
     const freeTrialDto: CreateSubscriptionDto = {
       planType: PlanType.FREE,
+      periodType: PeriodType.MONTHLY,
       status: SubscriptionStatus.ACTIVE,
       trialStart: new Date(),
       trialEnd: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30), // 30 days
@@ -158,5 +207,182 @@ export class SubscriptionService {
         createdUsageTrackingIntegrations,
       ],
     };
+  }
+
+  /**
+   * Change plan
+   */
+  async handlePaymentIntentSucceeded(
+    stripePaymentIntentId: string,
+    amount: number,
+    currency: string,
+    subscription: Subscription,
+  ) {
+    const payment = this.paymentRepository.create({
+      stripePaymentIntentId,
+      amount,
+      currency,
+      status: PaymentStatus.SUCCEEDED,
+      subscriptionId: subscription.id,
+    });
+
+    await this.paymentRepository.save(payment);
+  }
+
+  async createCheckoutSession(
+    companyId: number,
+    createCheckoutSessionDto: CreateCheckoutSessionDto,
+  ): Promise<Stripe.Checkout.Session> {
+    const { planType, quantity } = createCheckoutSessionDto;
+
+    return await this.stripeService.createCheckoutSession(
+      companyId,
+      planType,
+      quantity,
+    );
+  }
+
+  async processBufferedEvents(
+    bufferKey: string,
+    eventsBuffer: Map<
+      string,
+      { events: Stripe.Event[]; timer: NodeJS.Timeout }
+    >,
+  ) {
+    const buffer = eventsBuffer.get(bufferKey);
+    if (!buffer) return;
+    eventsBuffer.delete(bufferKey);
+
+    buffer.events.sort((a, b) => {
+      if (
+        a.type === 'customer.subscription.created' &&
+        b.type !== 'customer.subscription.created'
+      ) {
+        return -1;
+      }
+      if (
+        b.type === 'customer.subscription.created' &&
+        a.type !== 'customer.subscription.created'
+      ) {
+        return 1;
+      }
+      return 0;
+    });
+
+    let subscription: Subscription;
+    buffer.events.forEach(async (event) => {
+      switch (event.type) {
+        case 'payment_intent.succeeded':
+          await this.handlePaymentIntentSucceeded(
+            event.data.object.id,
+            event.data.object.amount,
+            event.data.object.currency,
+            subscription!,
+          );
+          break;
+        case 'customer.subscription.created':
+          subscription = await this.handleSubscriptionCreated(
+            event.data.object.metadata.companyId,
+            event.data.object,
+          );
+          break;
+        default:
+          this.logger.log(`Unhandled event type ${event.type}`);
+      }
+    });
+  }
+
+  async handleSubscriptionCreated(
+    companyId: string,
+    event: Stripe.Subscription,
+  ): Promise<Subscription> {
+    let subscription = await this.subscriptionRepository.findOne({
+      where: { companyId: Number(companyId) },
+      relations: ['usageTrackings'],
+    });
+
+    if (!subscription) {
+      throw new BadRequestException('Nenhuma assinatura');
+    }
+
+    subscription = {
+      ...subscription,
+      stripeSubscriptionId: event.id,
+      stripeCustomerId: event.customer as string,
+      stripePriceId: event.items.data[0].price.id,
+      stripeProductId: event.items.data[0].price.product as string,
+      status: SubscriptionStatus.ACTIVE,
+      currentPeriodStart: new Date(
+        event.items.data[0].current_period_start * 1000,
+      ),
+      currentPeriodEnd: new Date(event.items.data[0].current_period_end * 1000),
+      periodType:
+        event.items.data[0].plan.interval === 'month'
+          ? PeriodType.MONTHLY
+          : PeriodType.YEARLY,
+    };
+
+    switch (event.items.data[0].price.product) {
+      case this.PRICE_ID_ESSENTIALS_MONTHLY || this.PRICE_ID_ESSENTIALS_YEARLY:
+        subscription.planType = PlanType.ESSENTIALS;
+        subscription.usageTrackings.forEach((usageTracking) => {
+          if (usageTracking.feature === Feature.AGENTS) {
+            usageTracking.usageLimit = 1;
+          }
+          if (usageTracking.feature === Feature.TICKETS) {
+            usageTracking.usageLimit = 300;
+          }
+          if (usageTracking.feature === Feature.INTEGRATIONS) {
+            usageTracking.usageLimit = 1;
+          }
+          usageTracking.currentUsage = 0;
+          usageTracking.updatedAt = new Date();
+        });
+        break;
+      case this.PRICE_ID_PROFESSIONAL_MONTHLY ||
+        this.PRICE_ID_PROFESSIONAL_YEARLY:
+        subscription.planType = PlanType.PROFESSIONAL;
+        subscription.usageTrackings.forEach((usageTracking) => {
+          if (usageTracking.feature === Feature.AGENTS) {
+            usageTracking.usageLimit = 2;
+          }
+          if (usageTracking.feature === Feature.TICKETS) {
+            usageTracking.usageLimit = 1000;
+          }
+          if (usageTracking.feature === Feature.INTEGRATIONS) {
+            usageTracking.isUnlimited = true;
+          }
+          usageTracking.currentUsage = 0;
+          usageTracking.updatedAt = new Date();
+        });
+        break;
+      case this.PRICE_ID_ENTERPRISE_MONTHLY || this.PRICE_ID_ENTERPRISE_YEARLY:
+        subscription.planType = PlanType.ENTERPRISE;
+        subscription.usageTrackings.forEach((usageTracking) => {
+          if (usageTracking.feature === Feature.AGENTS) {
+            usageTracking.isUnlimited = true;
+          }
+          if (usageTracking.feature === Feature.TICKETS) {
+            usageTracking.usageLimit = event.items.data[0].quantity || 1000;
+          }
+          if (usageTracking.feature === Feature.INTEGRATIONS) {
+            usageTracking.isUnlimited = true;
+          }
+          usageTracking.currentUsage = 0;
+          usageTracking.updatedAt = new Date();
+        });
+        break;
+    }
+
+    return await this.subscriptionRepository.save(subscription);
+  }
+
+  async getSubscriptionToExpiresVerification() {
+    return await this.subscriptionRepository.find({
+      where: {
+        status: SubscriptionStatus.ACTIVE,
+        // trialEnd: new Date(),
+      },
+    });
   }
 }

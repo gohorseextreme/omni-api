@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
+import { MailerLiteService } from './mailerlite.service';
 
 @Module({
-  providers: [],
-  exports: [],
+  providers: [MailerLiteService],
+  exports: [MailerLiteService],
 })
 export class MailerliteModule {}

@@ -22,6 +22,7 @@ import { TeamsModule } from 'src/teams/teams.module';
 import { IntegrationsModule } from 'src/integrations/integrations.module';
 import { WorkflowsModule } from 'src/workflows/workflows.module';
 import { S3Service } from 'src/integrations/aws/s3.service';
+import { SubscriptionModule } from 'src/subscription/subscription.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { S3Service } from 'src/integrations/aws/s3.service';
     TeamsModule,
     IntegrationsModule,
     WorkflowsModule,
+    SubscriptionModule
   ],
   controllers: [TicketsController],
   providers: [

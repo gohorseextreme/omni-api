@@ -39,6 +39,8 @@ import { UpdateTicketDto } from './dto/update-ticket.dto';
 import { FindAllTicketsDto } from './dto/find-all-tickets.dto';
 import { IntegrationsService } from 'src/integrations/integrations.service';
 import { IntegrationType } from 'src/integrations/entities/integration.entity';
+import { SubscriptionService } from 'src/subscription/subscription.service';
+import { Feature } from 'src/subscription/entities/usage-tracking.entity';
 
 interface MessageData {
   content: string;
@@ -83,6 +85,7 @@ export class TicketsService {
     private readonly s3Service: S3Service,
     private readonly eventEmitter: EventEmitter2,
     private readonly integrationsService: IntegrationsService,
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
   /**
@@ -1077,6 +1080,14 @@ export class TicketsService {
 
     let newTicket = false;
     if (!ticket) {
+      await this.subscriptionService.checkUsageLimit(
+        buffer.companyId,
+        Feature.TICKETS,
+      );
+      await this.subscriptionService.updateUsage(
+        Feature.TICKETS,
+        buffer.companyId,
+      );
       ticket = await this.createNewTicket(buffer);
       newTicket = true;
     }

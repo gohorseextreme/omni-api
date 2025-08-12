@@ -16,6 +16,8 @@ import { FindAllAgentsDto } from './dto/find-all-agents.dto';
 import { UploadFileDto } from './dto/upload-image.dto';
 import { S3Service } from 'src/integrations/aws/s3.service';
 import { AgentsllmKnowledgeBase } from './entities/agents-llm-knowledge-base.entity';
+import { SubscriptionService } from 'src/subscription/subscription.service';
+import { Feature } from 'src/subscription/entities/usage-tracking.entity';
 
 @Injectable()
 export class AgentsService {
@@ -31,6 +33,7 @@ export class AgentsService {
     private readonly llmService: OpenAIService,
     private readonly teamService: TeamsService,
     private readonly s3Service: S3Service,
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
   /**
@@ -70,6 +73,7 @@ export class AgentsService {
    * @param currentUser
    */
   async createAgent(createAgentDto: CreateAgentDto, currentUser: User) {
+    await this.subscriptionService.updateUsage(Feature.AGENTS, currentUser.companyId);
     const assistant = await this.llmService.createAssistant(createAgentDto);
 
     await this.setupAgentConfiguration(

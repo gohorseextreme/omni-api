@@ -16,6 +16,10 @@ import { CreateAgentDto } from './dto/create-agent.dto';
 import { FindAllAgentsDto } from './dto/find-all-agents.dto';
 import { UploadFileDto } from './dto/upload-image.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { FeatureFlag } from 'src/decorators/feature.decorator';
+import { Feature } from 'src/subscription/entities/usage-tracking.entity';
+import { SubscriptionGuard } from 'src/guards/subscription.guard';
+import { UsageLimitGuard } from 'src/guards/usage-limit.guard';
 
 @UseGuards(AuthGuard)
 @Controller('agents')
@@ -30,6 +34,8 @@ export class AgentsController {
     );
   }
 
+  @FeatureFlag(Feature.AGENTS)
+  @UseGuards(SubscriptionGuard, UsageLimitGuard)
   @Post()
   async create(@Request() req, @Body() createAgentDto: CreateAgentDto) {
     return await this.agentsService.createAgent(createAgentDto, req.user);

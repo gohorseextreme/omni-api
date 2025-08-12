@@ -17,6 +17,7 @@ import { TeamsModule } from 'src/teams/teams.module';
 import { IntegrationsModule } from 'src/integrations/integrations.module';
 import { WorkflowsModule } from 'src/workflows/workflows.module';
 import { SubscriptionModule } from 'src/subscription/subscription.module';
+import { StripeModule } from 'src/integrations/stripe/stripe.module';
 
 @Module({
   imports: [
@@ -31,7 +32,8 @@ import { SubscriptionModule } from 'src/subscription/subscription.module';
     TeamsModule,
     IntegrationsModule,
     WorkflowsModule,
-    SubscriptionModule
+    SubscriptionModule,
+    StripeModule
   ],
   controllers: [WebhookController],
   providers: [TicketsService, ChatGateway],

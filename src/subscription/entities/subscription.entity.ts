@@ -19,6 +19,11 @@ export enum PlanType {
   ENTERPRISE = 'ENTERPRISE',
 }
 
+export enum PeriodType {
+  MONTHLY = 'MONTHLY',
+  YEARLY = 'YEARLY',
+}
+
 export enum SubscriptionStatus {
   ACTIVE = 'ACTIVE',
   INACTIVE = 'INACTIVE',
@@ -31,6 +36,9 @@ export class Subscription {
 
   @Column({ name: 'plan_type' })
   planType: PlanType;
+
+  @Column({ name: 'period_type' })
+  periodType: PeriodType;
 
   @Column()
   status: SubscriptionStatus;

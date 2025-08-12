@@ -6,10 +6,11 @@ import { Subscription } from './entities/subscription.entity';
 import { UsageTracking } from './entities/usage-tracking.entity';
 import { JwtModule } from '@nestjs/jwt';
 import { StripeModule } from '../integrations/stripe/stripe.module';
+import { Payment } from './entities/payments.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Subscription, UsageTracking]),
+    TypeOrmModule.forFeature([Subscription, UsageTracking, Payment]),
     JwtModule,
     StripeModule,
   ],

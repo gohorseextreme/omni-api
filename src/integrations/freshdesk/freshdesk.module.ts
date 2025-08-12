@@ -30,10 +30,12 @@ import { InteractionExample } from '../../agents/entities/interaction-example.en
 import { TeamsToRedirect } from '../../agents/entities/teams-to-redirect.entity';
 import { UsersAreas } from '../../teams/entities/users_areas.entity';
 import { AgentsllmKnowledgeBase } from 'src/agents/entities/agents-llm-knowledge-base.entity';
+import { SubscriptionModule } from 'src/subscription/subscription.module';
 
 @Module({
   imports: [
     HttpModule,
+    SubscriptionModule,
     TypeOrmModule.forFeature([
       Integration,
       Ticket,
@@ -48,7 +50,7 @@ import { AgentsllmKnowledgeBase } from 'src/agents/entities/agents-llm-knowledge
       InteractionExample,
       TeamsToRedirect,
       UsersAreas,
-      AgentsllmKnowledgeBase
+      AgentsllmKnowledgeBase,
     ]),
   ],
   providers: [

@@ -9,12 +9,24 @@ import {
 } from '@nestjs/common';
 import { WhatsappWebhookDto } from './dto/handle-incoming-message.dto';
 import { TicketsService } from '../tickets/tickets.service';
+import { StripeService } from 'src/integrations/stripe/stripe.service';
+import { SubscriptionService } from 'src/subscription/subscription.service';
+import Stripe from 'stripe';
 
 @Controller('webhook')
 export class WebhookController {
   private readonly logger = new Logger(WebhookController.name);
+  private eventsBuffer: Map<
+    string,
+    { events: Stripe.Event[]; timer: NodeJS.Timeout }
+  > = new Map();
+  private readonly BUFFER_TIMEOUT = 5000;
 
-  constructor(private readonly ticketsService: TicketsService) {}
+  constructor(
+    private readonly ticketsService: TicketsService,
+    private readonly stripeService: StripeService,
+    private readonly subscriptionService: SubscriptionService,
+  ) {}
 
   // WhatsApp webhook verification
   @Get()
@@ -44,5 +56,46 @@ export class WebhookController {
   ) {
     console.log('body', JSON.stringify(body, null, 2));
     return await this.ticketsService.handleIncomingMessage(body);
+  }
+
+  @Post('stripe')
+  async handleIncomingPayment(
+    @Headers('stripe-signature') signature: string,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    @Body() body: any,
+  ) {
+    const payload = body.toString('utf8');
+
+    const stripeEvent = await this.stripeService.handleWebhook(
+      signature,
+      payload,
+    );
+
+    const bufferKey = `${signature}`;
+
+    if (this.eventsBuffer.has(bufferKey)) {
+      const buffer = this.eventsBuffer.get(bufferKey);
+      if (buffer) {
+        buffer.events.push(stripeEvent);
+        clearTimeout(buffer.timer);
+        buffer.timer = setTimeout(() => {
+          this.subscriptionService.processBufferedEvents(
+            bufferKey,
+            this.eventsBuffer,
+          );
+        }, this.BUFFER_TIMEOUT);
+      }
+    } else {
+      const buffer: { events: Stripe.Event[]; timer: NodeJS.Timeout } = {
+        events: [stripeEvent],
+        timer: setTimeout(() => {
+          this.subscriptionService.processBufferedEvents(
+            bufferKey,
+            this.eventsBuffer,
+          );
+        }, this.BUFFER_TIMEOUT),
+      };
+      this.eventsBuffer.set(bufferKey, buffer);
+    }
   }
 }

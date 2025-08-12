@@ -9,6 +9,7 @@ import { HttpModule } from '@nestjs/axios';
 import { OpenAIService } from './openai/openai.service';
 import { S3Service } from './aws/s3.service';
 import { FreshdeskModule } from './freshdesk/freshdesk.module';
+import { SubscriptionModule } from 'src/subscription/subscription.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { FreshdeskModule } from './freshdesk/freshdesk.module';
     ConfigModule,
     HttpModule,
     FreshdeskModule,
+    SubscriptionModule
   ],
   controllers: [IntegrationsController],
   providers: [IntegrationsService, OpenAIService, S3Service],

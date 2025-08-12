@@ -17,6 +17,7 @@ import { TicketsModule } from 'src/tickets/tickets.module';
 import { ForgotPasswordToken } from './entities/forgot-password-tokens.entity';
 import { SubscriptionModule } from 'src/subscription/subscription.module';
 import { StripeModule } from 'src/integrations/stripe/stripe.module';
+import { MailerliteModule } from 'src/integrations/mailerlite/mailerlite.module';
 @Module({
   imports: [
     ConfigModule,
@@ -26,6 +27,7 @@ import { StripeModule } from 'src/integrations/stripe/stripe.module';
     SubscriptionModule,
     HttpModule,
     StripeModule,
+    MailerliteModule,
     forwardRef(() => TicketsModule),
     JwtModule.registerAsync({
       imports: [ConfigModule],
