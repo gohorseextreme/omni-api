@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import {
   PeriodType,
   PlanType,
@@ -21,6 +21,7 @@ import { CreateCheckoutSessionDto } from './dto/create-checkout-session.dto';
 import { StripeService } from 'src/integrations/stripe/stripe.service';
 import Stripe from 'stripe';
 import { Payment, PaymentStatus } from './entities/payments.entity';
+import { Cron } from '@nestjs/schedule';
 
 @Injectable()
 export class SubscriptionService {
@@ -413,11 +414,35 @@ export class SubscriptionService {
   }
 
   async getSubscriptionToExpiresVerification() {
+    const now = new Date();
+
     return await this.subscriptionRepository.find({
-      where: {
-        status: SubscriptionStatus.ACTIVE,
-        // trialEnd: new Date(),
-      },
+      where: [
+        {
+          status: SubscriptionStatus.ACTIVE,
+          trialEnd: LessThan(now),
+        },
+        {
+          status: SubscriptionStatus.ACTIVE,
+          currentPeriodEnd: LessThan(now),
+        },
+      ],
+    });
+  }
+
+  @Cron('0 9 * * *')
+  async handleCron() {
+    const subscriptions = await this.getSubscriptionToExpiresVerification();
+
+    subscriptions.forEach(async (subscription) => {
+      try {
+        await this.subscriptionRepository.update(subscription.id, {
+          status: SubscriptionStatus.INACTIVE,
+          canceledAt: new Date(),
+        });
+      } catch (error) {
+        this.logger.error(error);
+      }
     });
   }
 }
