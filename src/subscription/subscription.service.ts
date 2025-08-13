@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import {
@@ -79,13 +80,25 @@ export class SubscriptionService {
     }
   }
 
-  async getSubscription(companyId: number): Promise<Subscription | null> {
+  async getSubscription(companyId: number): Promise<Subscription> {
     try {
-      return await this.subscriptionRepository.findOne({
+      const subscription = await this.subscriptionRepository.findOne({
         where: { companyId },
         relations: ['usageTrackings'],
       });
+
+      if (!subscription) {
+        throw new NotFoundException(
+          'Assinatura não encontrada para a empresa informada.',
+        );
+      }
+
+      return subscription;
     } catch (error) {
+      // Re-throw NotFoundException to be handled by NestJS
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
       throw new InternalServerErrorException(error.message);
     }
   }
@@ -286,6 +299,11 @@ export class SubscriptionService {
             event.data.object,
           );
           break;
+        case 'customer.subscription.deleted':
+          await this.handleSubscriptionDeleted(
+            event.data.object.metadata.companyId,
+          );
+          break;
         default:
           this.logger.log(`Unhandled event type ${event.type}`);
       }
@@ -375,6 +393,23 @@ export class SubscriptionService {
     }
 
     return await this.subscriptionRepository.save(subscription);
+  }
+
+  async handleSubscriptionDeleted(companyId: string): Promise<void> {
+    const subscription = await this.findActiveByCompanyId(Number(companyId));
+
+    if (!subscription) {
+      throw new BadRequestException('Nenhuma assinatura');
+    }
+
+    try {
+      await this.subscriptionRepository.update(subscription.id, {
+        status: SubscriptionStatus.INACTIVE,
+        canceledAt: new Date(),
+      });
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
   }
 
   async getSubscriptionToExpiresVerification() {

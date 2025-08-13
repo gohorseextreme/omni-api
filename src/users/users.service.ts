@@ -30,7 +30,7 @@ export class UsersService {
       where: {
         email,
       },
-      relations: ['company'],
+      relations: ['company', 'company.subscription'],
     });
   }
 
