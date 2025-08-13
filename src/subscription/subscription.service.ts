@@ -27,13 +27,13 @@ import { Cron } from '@nestjs/schedule';
 export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
   private readonly PRICE_ID_ESSENTIALS_YEARLY =
-    'price_1RWIw8RtDcKQ7vAif0Sc2PX0';
+    'price_1RvdqPRqvquqXQlp1gpxnD7H';
   private readonly PRICE_ID_ESSENTIALS_MONTHLY =
-    'price_1RWIw8RtDcKQ7vAiNu7UTstJ';
+    'price_1RvdqsRqvquqXQlpFAAUoJ4h';
   private readonly PRICE_ID_PROFESSIONAL_YEARLY =
-    'price_1RWIw8RtDcKQ7vAif0Sc2PX0';
+    'price_1RvdmuRqvquqXQlp5pieLWCP';
   private readonly PRICE_ID_PROFESSIONAL_MONTHLY =
-    'price_1RWIw8RtDcKQ7vAif0Sc2PX0';
+    'price_1RvdpBRqvquqXQlpfZjh6F44';
   private readonly PRICE_ID_ENTERPRISE_YEARLY =
     'price_1RvJ6wRtDcKQ7vAivF4Spfhj';
   private readonly PRICE_ID_ENTERPRISE_MONTHLY =
