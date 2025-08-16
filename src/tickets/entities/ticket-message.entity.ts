@@ -18,6 +18,7 @@ export enum TicketMessageSender {
 export enum TicketMessageType {
   TEXT = 'TEXT',
   AUDIO = 'AUDIO',
+  IMAGE = 'IMAGE',
 }
 
 @Entity('ticket_messages')
@@ -29,7 +30,7 @@ export class TicketMessage {
   senderIdentifier: string;
 
   @Column({
-    type: 'longtext'
+    type: 'longtext',
   })
   message: string;
 
@@ -37,7 +38,7 @@ export class TicketMessage {
   senderName: string;
 
   @Column({ name: 'sender_type' })
-  senderType: TicketMessageSender
+  senderType: TicketMessageSender;
 
   @Column({ name: 'message_type', nullable: false })
   messageType: TicketMessageType;

@@ -41,11 +41,12 @@ import { IntegrationsService } from 'src/integrations/integrations.service';
 import { IntegrationType } from 'src/integrations/entities/integration.entity';
 import { SubscriptionService } from 'src/subscription/subscription.service';
 import { Feature } from 'src/subscription/entities/usage-tracking.entity';
+import { UploadFileDto } from 'src/teams/dto/upload-image.dto';
 
 interface MessageData {
   content: string;
   type: TicketMessageType;
-  audioUrl?: string;
+  mediaUrl?: string;
 }
 
 interface MessageBuffer {
@@ -124,7 +125,7 @@ export class TicketsService {
       createTicketMessageDto.entry[0].changes[0].value.messages[0];
     let message: string;
 
-    // Verifica se é áudio ou texto
+    // Verifica o tipo da mensagem (áudio, imagem ou texto)
     let messageObj: MessageData;
     if (messageData.type === 'audio' && messageData.audio) {
       const audioResult = await this.processAudioMessage(
@@ -138,11 +139,30 @@ export class TicketsService {
 
       messageObj = {
         content: audioResult.transcription,
-        type: TicketMessageType.TEXT, // Para processamento da IA
-        audioUrl: audioResult.s3AudioUrl,
+        type: TicketMessageType.AUDIO,
+        mediaUrl: audioResult.s3AudioUrl,
       };
 
       message = audioResult.transcription;
+    } else if (messageData.type === 'image' && messageData.image) {
+      const imageResult = await this.processImageMessage(
+        messageData.image.id,
+        customer.id,
+        createTicketMessageDto.entry[0].changes[0].value.contacts[0].profile
+          .name,
+        createTicketMessageDto.entry[0].changes[0].value.messages[0].from,
+        workflow.companyId,
+        messageData.image.mime_type,
+        messageData.image.caption,
+      );
+
+      messageObj = {
+        content: imageResult.caption,
+        type: TicketMessageType.IMAGE,
+        mediaUrl: imageResult.s3ImageUrl,
+      };
+
+      message = imageResult.caption;
     } else if (messageData.type === 'text' && messageData.text) {
       message = messageData.text.body;
       messageObj = {
@@ -459,6 +479,42 @@ export class TicketsService {
       sendMessageDto.message,
       currentUser.name,
     );
+
+    await this.ticketMessageRepository.save(ticketMessage);
+    this.chatGateway.emitNewMessage(ticketMessage);
+
+    return ticketMessage;
+  }
+
+  async sendImageMessage(
+    ticketId: number,
+    file: UploadFileDto,
+    currentUser: User,
+  ): Promise<TicketMessage> {
+    const ticket = await this.ticketRepository.findOne({
+      where: { id: ticketId },
+      relations: ['customer'],
+    });
+
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+
+    const s3ImageUrl = await this.s3Service.uploadFile(
+      file,
+      'omni-whatsapp-images',
+    );
+
+    const ticketMessage = this.ticketMessageRepository.create({
+      message: s3ImageUrl,
+      senderName: currentUser.name,
+      ticketId,
+      senderType: TicketMessageSender.USER,
+      senderIdentifier: 'OMNIFY',
+      messageType: TicketMessageType.IMAGE,
+    });
+
+    await this.sendImageToWhatsapp(ticket, s3ImageUrl, currentUser.name);
 
     await this.ticketMessageRepository.save(ticketMessage);
     this.chatGateway.emitNewMessage(ticketMessage);
@@ -814,14 +870,14 @@ export class TicketsService {
   }
 
   /**
-   * Faz download do áudio da URL temporária
-   * @param audioUrl URL temporária do áudio
-   * @returns Buffer do áudio
+   * Faz download de uma mídia a partir de uma URL temporária
+   * @param mediaUrl URL temporária da mídia
+   * @returns Buffer da mídia
    */
-  private async downloadAudio(audioUrl: string): Promise<Buffer> {
+  private async downloadMedia(mediaUrl: string): Promise<Buffer> {
     try {
       const { data } = await lastValueFrom(
-        this.httpService.get(audioUrl, {
+        this.httpService.get(mediaUrl, {
           headers: {
             Authorization: `Bearer ${process.env.META_ACESS_TOKEN}`,
           },
@@ -831,20 +887,20 @@ export class TicketsService {
 
       return Buffer.from(data);
     } catch (error) {
-      console.error('Erro ao fazer download do áudio:', error);
-      throw new Error('Falha ao fazer download do áudio');
+      console.error('Erro ao fazer download da mídia:', error);
+      throw new Error('Falha ao fazer download da mídia');
     }
   }
 
   /**
-   * Obtém a URL temporária do áudio do WhatsApp
-   * @param audioId ID do áudio
+   * Obtém a URL temporária de uma mídia do WhatsApp
+   * @param mediaId ID da mídia
    * @returns URL temporária para download
    */
-  private async getWhatsAppAudioUrl(audioId: string): Promise<string> {
+  private async getWhatsAppMediaUrl(mediaId: string): Promise<string> {
     try {
       const { data } = await lastValueFrom(
-        this.httpService.get(`https://graph.facebook.com/v23.0/${audioId}`, {
+        this.httpService.get(`https://graph.facebook.com/v23.0/${mediaId}`, {
           headers: {
             Authorization: `Bearer ${process.env.META_ACESS_TOKEN}`,
           },
@@ -853,8 +909,8 @@ export class TicketsService {
 
       return data.url;
     } catch (error) {
-      console.error('Erro ao obter URL do áudio:', error);
-      throw new Error('Falha ao obter URL do áudio do WhatsApp');
+      console.error('Erro ao obter URL da mídia:', error);
+      throw new Error('Falha ao obter URL da mídia do WhatsApp');
     }
   }
 
@@ -877,10 +933,10 @@ export class TicketsService {
   ): Promise<{ transcription: string; s3AudioUrl: string }> {
     try {
       // 1. Obter URL temporária do áudio
-      const audioUrl = await this.getWhatsAppAudioUrl(audioId);
+      const audioUrl = await this.getWhatsAppMediaUrl(audioId);
 
       // 2. Fazer download do áudio
-      const audioBuffer = await this.downloadAudio(audioUrl);
+      const audioBuffer = await this.downloadMedia(audioUrl);
 
       // 3. Salvar no S3
       const fileName = `audio_${audioId}_${Date.now()}.ogg`;
@@ -912,6 +968,69 @@ export class TicketsService {
     } catch (error) {
       console.error('Erro ao processar áudio:', error);
       throw new Error('Falha ao processar mensagem de áudio');
+    }
+  }
+
+  /**
+   * Processa uma mensagem de imagem do WhatsApp
+   * @param imageId ID da imagem no WhatsApp
+   * @param customerId ID do cliente
+   * @param customerName Nome do cliente
+   * @param customerPhone Telefone do cliente
+   * @param companyId ID da empresa
+   * @param mimeType Tipo MIME da imagem
+   * @param caption Legenda da imagem
+   * @param ticketId ID do ticket (se existir)
+   * @returns Objeto com legenda e URL do S3
+   */
+  private async processImageMessage(
+    imageId: string,
+    customerId: number,
+    customerName: string,
+    customerPhone: string,
+    companyId: number,
+    mimeType?: string,
+    caption?: string,
+    ticketId?: number,
+  ): Promise<{ caption: string; s3ImageUrl: string }> {
+    try {
+      // 1. Obter URL temporária da imagem
+      const imageUrl = await this.getWhatsAppMediaUrl(imageId);
+
+      // 2. Fazer download da imagem
+      const imageBuffer = await this.downloadMedia(imageUrl);
+
+      // 3. Salvar no S3
+      const extension = mimeType?.split('/')[1] || 'jpg';
+      const fileName = `image_${imageId}_${Date.now()}.${extension}`;
+      const uploadFile: UploadFileDto = {
+        originalname: fileName,
+        buffer: imageBuffer,
+        mimetype: mimeType || 'image/jpeg',
+        size: imageBuffer.length,
+      };
+      const s3ImageUrl = await this.s3Service.uploadFile(
+        uploadFile,
+        'omni-whatsapp-images',
+      );
+
+      // 4. Salvar mensagem de imagem no banco se já tiver ticket
+      if (ticketId) {
+        await this.createNewMessage(
+          customerPhone,
+          ticketId,
+          s3ImageUrl,
+          TicketMessageSender.CUSTOMER,
+          TicketMessageType.IMAGE,
+          companyId,
+          customerName,
+        );
+      }
+
+      return { caption: caption || '', s3ImageUrl };
+    } catch (error) {
+      console.error('Erro ao processar imagem:', error);
+      throw new Error('Falha ao processar mensagem de imagem');
     }
   }
 
@@ -1094,22 +1213,37 @@ export class TicketsService {
 
     const ticketMessages: TicketMessage[] = [];
     for (const messageData of buffer.messages) {
-      // Se a mensagem original era um áudio, salva a URL do áudio
-      if (messageData.audioUrl) {
-        // Salva primeiro a mensagem de áudio
+      if (
+        messageData.mediaUrl &&
+        messageData.type === TicketMessageType.AUDIO
+      ) {
         ticketMessages.push(
           await this.createNewMessage(
             buffer.customerPhone,
             ticket.id,
-            messageData.audioUrl,
+            messageData.mediaUrl,
             TicketMessageSender.CUSTOMER,
             TicketMessageType.AUDIO,
             ticket.companyId,
             buffer.customerName,
           ),
         );
+      } else if (
+        messageData.mediaUrl &&
+        messageData.type === TicketMessageType.IMAGE
+      ) {
+        ticketMessages.push(
+          await this.createNewMessage(
+            buffer.customerPhone,
+            ticket.id,
+            messageData.mediaUrl,
+            TicketMessageSender.CUSTOMER,
+            TicketMessageType.IMAGE,
+            ticket.companyId,
+            buffer.customerName,
+          ),
+        );
       } else {
-        console.log(messageData);
         ticketMessages.push(
           await this.createNewMessage(
             buffer.customerPhone,
@@ -1212,6 +1346,62 @@ export class TicketsService {
           });
         }
       }
+    }
+  }
+
+  private async sendImageToWhatsapp(
+    ticket: Ticket,
+    imageUrl: string,
+    senderName?: string,
+  ) {
+    const whatsappPayload: {
+      messaging_product: 'whatsapp';
+      to: string;
+      type: 'image';
+      image: { link: string; caption?: string };
+    } = {
+      messaging_product: 'whatsapp',
+      to: ticket.customer.phone,
+      type: 'image',
+      image: {
+        link: imageUrl,
+      },
+    };
+
+    if (senderName) {
+      whatsappPayload.image.caption = `*${senderName}*`;
+    }
+
+    try {
+      const integration =
+        await this.integrationsService.findActiveIntegrationByCompanyIdAndType(
+          ticket.companyId,
+          IntegrationType.WHATSAPP,
+        );
+      const integrationConfig = integration?.config as {
+        access_token: string;
+        waba_id: string;
+        phoneNumbers: { data: { id: string }[] };
+      };
+
+      await lastValueFrom(
+        this.httpService.post(
+          `https://graph.facebook.com/v22.0/${integrationConfig.phoneNumbers.data[0].id}/messages`,
+          whatsappPayload,
+          {
+            headers: {
+              Authorization: `Bearer ${process.env.META_ACESS_TOKEN}`,
+              'Content-Type': 'application/json',
+            },
+          },
+        ),
+      );
+    } catch (error) {
+      console.error(
+        'Erro ao enviar mensagem para WhatsApp:',
+        error.response?.data || error.message,
+      );
+      throw new Error('Falha ao enviar mensagem pelo WhatsApp.');
     }
   }
 
