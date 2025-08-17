@@ -41,9 +41,10 @@ export class S3Service {
       Bucket: bucketName,
       Key: file.originalname,
       Body: file.buffer,
+      ContentType: file.mimetype,
     });
     await this.s3.send(command);
-    return `https://omni-profile-images.s3.us-east-2.amazonaws.com/${file.originalname}`;
+    return `https://${bucketName}.s3.us-east-2.amazonaws.com/${file.originalname}`;
   }
 
   /**
