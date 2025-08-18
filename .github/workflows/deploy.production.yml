@@ -40,7 +40,13 @@ jobs:
             APP_NAME="api-dev"
           fi
 
+          # garante que o diretório existe
+          ssh -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} "mkdir -p $DIR"
+
+          # envia o artefato
           scp -o StrictHostKeyChecking=no artifacts/api.tar.gz ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:$DIR/
+
+          # extrai, remove o .tar.gz e reinicia via PM2
           ssh -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
             set -e
             export NVM_DIR="/home/ubuntu/.nvm"
@@ -50,7 +56,7 @@ jobs:
             cd $DIR
             rm -rf dist && mkdir dist
             tar -xzf api.tar.gz -C dist
+            rm api.tar.gz
 
             pm2 reload /home/ubuntu/ecosystem.config.js
           EOF
-
