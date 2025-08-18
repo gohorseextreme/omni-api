@@ -38,4 +38,15 @@ export class ChatGateway
   emitNewTicket(ticket: Ticket) {
     this.server.emit('new_ticket', ticket);
   }
+
+  emitTicketUpdated(update: {
+    ticketId: number;
+    status?: string;
+    priority?: string;
+    summary?: string;
+    areaId?: number;
+    score?: number;
+  }) {
+    this.server.emit('ticket_updated', update);
+  }
 }
