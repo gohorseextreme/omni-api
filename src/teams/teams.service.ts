@@ -72,7 +72,9 @@ export class TeamsService {
     findAllTeamsDto: FindAllTeamsDto,
   ): Promise<{ teams: Team[]; total: number }> {
     const { limit, page, search } = findAllTeamsDto;
-    const skip = (Number(page) - 1) * Number(limit);
+    const limitNumber = Number(limit) || 100;
+    const pageNumber = Number(page) || 1;
+    const skip = (Number(pageNumber) - 1) * Number(limitNumber);
     const where = { companyId };
 
     if (search) {
@@ -82,7 +84,7 @@ export class TeamsService {
     const [teams, total] = await this.teamsRepository.findAndCount({
       skip,
       where,
-      take: Number(limit),
+      take: limitNumber,
       order: {
         name: 'ASC',
       },
