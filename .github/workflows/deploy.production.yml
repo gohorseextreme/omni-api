@@ -24,8 +24,9 @@ jobs:
         run: |
           mkdir -p artifacts
           # copia os arquivos do dist e o package.json + lockfile
-          tar -czf artifacts/api.tar.gz -C dist . \
-            -C ../.. package.json package-lock.json
+          tar -czf artifacts/api.tar.gz \
+            -C dist . \
+            -C .. package.json package-lock.json
 
       - name: Configurar SSH
         uses: webfactory/ssh-agent@v0.9.0
@@ -49,8 +50,7 @@ jobs:
           scp -o StrictHostKeyChecking=no artifacts/api.tar.gz \
             ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:$DIR/api.tar.gz
 
-
-          # extrai, remove o .tar.gz e reinicia via PM2
+          # extrai e faz deploy
           ssh -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << EOF
             set -e
             export NVM_DIR="/home/ubuntu/.nvm"
@@ -58,9 +58,22 @@ jobs:
             [ -s "\$NVM_DIR/bash_completion" ] && \. "\$NVM_DIR/bash_completion"
 
             cd $DIR
-            rm -rf dist && mkdir dist
-            tar -xzf api.tar.gz -C dist
-            cp artifacts/package.json artifacts/package-lock.json .
+            # remove arquivos antigos e cria novo diretório temporário
+            rm -rf temp_extract
+            mkdir temp_extract
+            
+            # extrai o conteúdo do tar
+            tar -xzf api.tar.gz -C temp_extract
+            
+            # move os arquivos para o local correto
+            rm -rf dist package.json package-lock.json
+            mv temp_extract/dist ./
+            mv temp_extract/package.json temp_extract/package-lock.json ./
+            rm -rf temp_extract api.tar.gz
+            
+            # instala dependências de produção
             npm ci --production
+            
+            # reinicia a aplicação via PM2
             pm2 startOrReload /home/ubuntu/ecosystem.config.js --only $APP_NAME
           EOF
