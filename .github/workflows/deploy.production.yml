@@ -60,5 +60,8 @@ jobs:
             tar -xzf api.tar.gz -C dist
             rm api.tar.gz
 
+            # instalar dependências de produção
+            npm ci --production
+
             pm2 startOrReload /home/ubuntu/ecosystem.config.js --only $APP_NAME
           EOF
