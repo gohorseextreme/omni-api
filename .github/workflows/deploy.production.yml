@@ -58,18 +58,38 @@ jobs:
             [ -s "\$NVM_DIR/bash_completion" ] && \. "\$NVM_DIR/bash_completion"
 
             cd $DIR
-            # remove arquivos antigos e cria novo diretório temporário
-            rm -rf temp_extract
-            mkdir temp_extract
             
-            # extrai o conteúdo do tar
-            tar -xzf api.tar.gz -C temp_extract
+            # backup atual se existir
+            if [ -d "dist" ]; then
+              mv dist dist.backup
+            fi
             
-            # move os arquivos para o local correto
-            rm -rf dist package.json package-lock.json
-            mv temp_extract/dist ./
-            mv temp_extract/package.json temp_extract/package-lock.json ./
-            rm -rf temp_extract api.tar.gz
+            # extrai diretamente no diretório atual
+            tar -xzf api.tar.gz
+            
+            # debug: vê o que foi extraído
+            echo "=== Conteúdo extraído ==="
+            ls -la
+            
+            # O tar extraiu os arquivos do dist/ na raiz
+            # Precisamos reorganizar: criar dist/ e mover os arquivos corretos
+            mkdir -p dist
+            
+            # Move tudo exceto package.json e package-lock.json para dist/
+            for item in *; do
+              if [[ "$item" != "package.json" ]] && [[ "$item" != "package-lock.json" ]] && [[ "$item" != "dist" ]] && [[ "$item" != "api.tar.gz" ]] && [[ "$item" != "dist.backup" ]]; then
+                mv "$item" dist/
+              fi
+            done
+            
+            # remove backup e arquivo tar
+            rm -rf dist.backup api.tar.gz
+            
+            # debug: vê estrutura final
+            echo "=== Estrutura final ==="
+            ls -la
+            echo "=== Conteúdo dist ==="
+            ls -la dist/ || echo "dist não existe ou está vazio"
             
             # instala dependências de produção
             npm ci --production
