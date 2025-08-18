@@ -23,8 +23,9 @@ jobs:
       - name: Empacotar artefato
         run: |
           mkdir -p artifacts
-          cp package.json package-lock.json artifacts/
-          tar -czf artifacts/api.tar.gz -C dist .
+          # copia os arquivos do dist e o package.json + lockfile
+          tar -czf artifacts/api.tar.gz -C dist . \
+            -C ../.. package.json package-lock.json
 
       - name: Configurar SSH
         uses: webfactory/ssh-agent@v0.9.0
