@@ -22,7 +22,7 @@ jobs:
 
       - name: Empacotar artefato
         run: |
-          tar -czf api.tar.gz -C dist . package.json
+          tar -czf api.tar.gz -C dist . -C .. package.json
           mkdir -p artifacts && mv api.tar.gz artifacts/
 
       - name: Configurar SSH
