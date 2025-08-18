@@ -1,5 +1,11 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsString, ValidateNested, IsOptional, IsBoolean } from 'class-validator';
+import {
+  IsArray,
+  IsString,
+  ValidateNested,
+  IsOptional,
+  IsBoolean,
+} from 'class-validator';
 
 class WebhookMetadataDto {
   @IsString()
@@ -43,6 +49,23 @@ class WebhookMessageAudioDto {
   voice?: boolean;
 }
 
+class WebhookMessageImageDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  @IsOptional()
+  mime_type?: string;
+
+  @IsString()
+  @IsOptional()
+  sha256?: string;
+
+  @IsString()
+  @IsOptional()
+  caption?: string;
+}
+
 class WebhookMessageDto {
   @IsString()
   from: string;
@@ -62,6 +85,11 @@ class WebhookMessageDto {
   @Type(() => WebhookMessageAudioDto)
   @IsOptional()
   audio?: WebhookMessageAudioDto;
+
+  @ValidateNested()
+  @Type(() => WebhookMessageImageDto)
+  @IsOptional()
+  image?: WebhookMessageImageDto;
 
   @IsString()
   type: string;

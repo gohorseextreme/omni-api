@@ -8,6 +8,8 @@ import {
   Param,
   Patch,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import { TicketsService } from './tickets.service';
 import { AuthGuard } from 'src/guards/auth.guard';
@@ -16,6 +18,8 @@ import { ChangeTicketStatusDto } from './dto/change-ticket-status.dto';
 import { SendMessageDto } from './dto/send-message.dto';
 import { TransferTicketDto } from './dto/transfer-ticket.dto';
 import { FindAllTicketsDto } from './dto/find-all-tickets.dto';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { UploadFileDto } from 'src/teams/dto/upload-image.dto';
 
 @Controller('tickets')
 export class TicketsController {
@@ -24,7 +28,10 @@ export class TicketsController {
   @UseGuards(AuthGuard)
   @Get()
   async findAll(@Request() req, @Query() findAllTicketsDto: FindAllTicketsDto) {
-    return await this.ticketsService.findAllTickets(req.user, findAllTicketsDto);
+    return await this.ticketsService.findAllTickets(
+      req.user,
+      findAllTicketsDto,
+    );
   }
 
   @Post()
@@ -54,6 +61,17 @@ export class TicketsController {
       sendMessageDto,
       req.user,
     );
+  }
+
+  @UseGuards(AuthGuard)
+  @Post(':ticketId/messages/upload-image')
+  @UseInterceptors(FileInterceptor('image'))
+  async sendImageMessage(
+    @Param('ticketId') ticketId: number,
+    @UploadedFile() file: UploadFileDto,
+    @Request() req,
+  ) {
+    return await this.ticketsService.sendImageMessage(ticketId, file, req.user);
   }
 
   @UseGuards(AuthGuard)

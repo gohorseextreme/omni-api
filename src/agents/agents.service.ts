@@ -45,7 +45,9 @@ export class AgentsService {
     findAllAgentsDto: FindAllAgentsDto,
   ): Promise<{ agents: Agent[]; total: number }> {
     const { limit, page, search } = findAllAgentsDto;
-    const skip = (Number(page) - 1) * Number(limit);
+    const limitNumber = Number(limit) || 100;
+    const pageNumber = Number(page) || 1;
+    const skip = (pageNumber - 1) * limitNumber;
     const where = { companyId };
 
     if (search) {
@@ -55,7 +57,7 @@ export class AgentsService {
     const [agents, total] = await this.agentRepository.findAndCount({
       where,
       skip,
-      take: Number(limit),
+      take: limitNumber,
       order: {
         name: 'ASC',
       },
@@ -73,7 +75,10 @@ export class AgentsService {
    * @param currentUser
    */
   async createAgent(createAgentDto: CreateAgentDto, currentUser: User) {
-    await this.subscriptionService.updateUsage(Feature.AGENTS, currentUser.companyId);
+    await this.subscriptionService.updateUsage(
+      Feature.AGENTS,
+      currentUser.companyId,
+    );
     const assistant = await this.llmService.createAssistant(createAgentDto);
 
     await this.setupAgentConfiguration(

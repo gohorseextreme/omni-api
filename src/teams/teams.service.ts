@@ -74,7 +74,7 @@ export class TeamsService {
     const { limit, page, search } = findAllTeamsDto;
     const limitNumber = Number(limit) || 100;
     const pageNumber = Number(page) || 1;
-    const skip = (Number(pageNumber) - 1) * Number(limitNumber);
+    const skip = (pageNumber - 1) * limitNumber;
     const where = { companyId };
 
     if (search) {
