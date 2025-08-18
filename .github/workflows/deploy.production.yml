@@ -22,8 +22,9 @@ jobs:
 
       - name: Empacotar artefato
         run: |
-          tar -czf api.tar.gz -C dist .
-          mkdir -p artifacts && mv api.tar.gz artifacts/
+          mkdir -p artifacts
+          cp package.json package-lock.json artifacts/
+          tar -czf artifacts/api.tar.gz -C dist .
 
       - name: Configurar SSH
         uses: webfactory/ssh-agent@v0.9.0
@@ -58,10 +59,7 @@ jobs:
             cd $DIR
             rm -rf dist && mkdir dist
             tar -xzf api.tar.gz -C dist
-            rm api.tar.gz
-
-            # instalar dependências de produção
+            cp artifacts/package.json artifacts/package-lock.json .
             npm ci --production
-
             pm2 startOrReload /home/ubuntu/ecosystem.config.js --only $APP_NAME
           EOF
