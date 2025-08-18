@@ -44,7 +44,9 @@ jobs:
           ssh -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} "mkdir -p $DIR"
 
           # envia o artefato
-          scp -o StrictHostKeyChecking=no artifacts/api.tar.gz ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:$DIR/
+          scp -o StrictHostKeyChecking=no artifacts/api.tar.gz \
+            ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:$DIR/api.tar.gz
+
 
           # extrai, remove o .tar.gz e reinicia via PM2
           ssh -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << EOF
@@ -58,5 +60,5 @@ jobs:
             tar -xzf api.tar.gz -C dist
             rm api.tar.gz
 
-            pm2 reload /home/ubuntu/ecosystem.config.js
+            pm2 reload $APP_NAME
           EOF
