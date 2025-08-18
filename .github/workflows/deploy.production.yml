@@ -22,11 +22,8 @@ jobs:
 
       - name: Empacotar artefato
         run: |
-          mkdir -p artifacts
-          # copia os arquivos do dist e o package.json + lockfile
-          tar -czf artifacts/api.tar.gz \
-            -C dist . \
-            -C .. package.json package-lock.json
+          tar -czf api.tar.gz -C dist . package.json
+          mkdir -p artifacts && mv api.tar.gz artifacts/
 
       - name: Configurar SSH
         uses: webfactory/ssh-agent@v0.9.0
@@ -50,7 +47,8 @@ jobs:
           scp -o StrictHostKeyChecking=no artifacts/api.tar.gz \
             ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:$DIR/api.tar.gz
 
-          # extrai e faz deploy
+
+          # extrai, remove o .tar.gz e reinicia via PM2
           ssh -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << EOF
             set -e
             export NVM_DIR="/home/ubuntu/.nvm"
@@ -58,42 +56,10 @@ jobs:
             [ -s "\$NVM_DIR/bash_completion" ] && \. "\$NVM_DIR/bash_completion"
 
             cd $DIR
-            
-            # backup atual se existir
-            if [ -d "dist" ]; then
-              mv dist dist.backup
-            fi
-            
-            # extrai diretamente no diretório atual
-            tar -xzf api.tar.gz
-            
-            # debug: vê o que foi extraído
-            echo "=== Conteúdo extraído ==="
-            ls -la
-            
-            # O tar extraiu os arquivos do dist/ na raiz
-            # Precisamos reorganizar: criar dist/ e mover os arquivos corretos
-            mkdir -p dist
-            
-            # Move tudo exceto package.json e package-lock.json para dist/
-            for item in *; do
-              if [[ "$item" != "package.json" ]] && [[ "$item" != "package-lock.json" ]] && [[ "$item" != "dist" ]] && [[ "$item" != "api.tar.gz" ]] && [[ "$item" != "dist.backup" ]]; then
-                mv "$item" dist/
-              fi
-            done
-            
-            # remove backup e arquivo tar
-            rm -rf dist.backup api.tar.gz
-            
-            # debug: vê estrutura final
-            echo "=== Estrutura final ==="
-            ls -la
-            echo "=== Conteúdo dist ==="
-            ls -la dist/ || echo "dist não existe ou está vazio"
-            
-            # instala dependências de produção
-            npm ci --production
-            
-            # reinicia a aplicação via PM2
+            rm -rf dist && mkdir dist
+            tar -xzf api.tar.gz -C .
+            rm api.tar.gz
+            npm ci
+
             pm2 startOrReload /home/ubuntu/ecosystem.config.js --only $APP_NAME
           EOF
