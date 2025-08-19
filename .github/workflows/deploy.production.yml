@@ -82,7 +82,8 @@ jobs:
             pm2 stop $APP_NAME || true
             pm2 delete $APP_NAME || true
             
-            # Extrai arquivos
+            # Limpa e extrai arquivos
+            rm -rf dist/
             tar -xzf api.tar.gz
             rm api.tar.gz
             
@@ -90,6 +91,6 @@ jobs:
             npm ci --only=production
             
             # Inicia a aplicação
-            pm2 startOrReload /home/ubuntu/ecosystem.config.js --only $APP_NAME
+            pm2 start /home/ubuntu/ecosystem.config.js --only $APP_NAME
             pm2 save
           EOF
