@@ -205,7 +205,11 @@ export class TicketsService {
       }
 
       if (ticketToRate) {
-        await this.updateTicketScore(ticketToRate.id, isRating);
+        await this.updateTicketScore(
+          ticketToRate.id,
+          isRating,
+          ticketToRate.companyId,
+        );
         await this.sendRatingConfirmationMessage(ticketToRate, isRating);
         return;
       }
@@ -339,7 +343,7 @@ export class TicketsService {
         senderType: TicketMessageSender.AI,
         messageType: TicketMessageType.TEXT,
       });
-      this.chatGateway.emitNewMessage({
+      this.chatGateway.emitNewMessage(ticket.companyId, {
         ...ticketMessage,
         createdAt: new Date(),
       });
@@ -426,7 +430,7 @@ export class TicketsService {
         senderIdentifier: 'OMNIFY',
         messageType: TicketMessageType.TEXT,
       });
-      this.chatGateway.emitNewMessage(ticketMessage);
+      this.chatGateway.emitNewMessage(ticket.companyId, ticketMessage);
       await this.ticketMessageRepository.save(ticketMessage);
     } catch (error) {
       console.error(
@@ -508,7 +512,7 @@ export class TicketsService {
     );
 
     await this.ticketMessageRepository.save(ticketMessage);
-    this.chatGateway.emitNewMessage(ticketMessage);
+    this.chatGateway.emitNewMessage(ticket.companyId, ticketMessage);
 
     return ticketMessage;
   }
@@ -544,7 +548,7 @@ export class TicketsService {
     await this.sendImageToWhatsapp(ticket, s3ImageUrl, currentUser.name);
 
     await this.ticketMessageRepository.save(ticketMessage);
-    this.chatGateway.emitNewMessage(ticketMessage);
+    this.chatGateway.emitNewMessage(ticket.companyId, ticketMessage);
 
     return ticketMessage;
   }
@@ -1099,7 +1103,7 @@ export class TicketsService {
       });
     }
 
-    this.chatGateway.emitNewMessage(ticketMessage);
+    this.chatGateway.emitNewMessage(companyId, ticketMessage);
     this.eventEmitter.emit('ticket.message.created', {
       ticketId: ticketId,
       companyId: companyId,
@@ -1600,12 +1604,13 @@ export class TicketsService {
   private async updateTicketScore(
     ticketId: number,
     score: number,
+    companyId: number,
   ): Promise<void> {
     await this.ticketRepository.update(ticketId, {
       score,
       ratingRequestMessageId: null,
     });
-    this.chatGateway.emitTicketUpdated({ ticketId, score });
+    this.chatGateway.emitTicketUpdated({ ticketId, score, companyId });
   }
 
   /**
