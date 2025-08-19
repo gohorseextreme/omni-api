@@ -1,3 +1,5 @@
+# .github/workflows/deploy.yml
+
 name: Deploy API
 
 on:
@@ -17,7 +19,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'  # Ajuste para a versão que você usa
+          node-version: '18'
           cache: 'npm'
 
       - name: Instalar dependências
@@ -41,6 +43,8 @@ jobs:
 
       - name: Enviar artefato e deploy
         run: |
+          # 1. Determine variables based on the branch ONCE in the runner.
+          # This part correctly identifies the branch from the push event.
           if [ "${GITHUB_REF##*/}" == "main" ]; then
             DIR="/var/www/prod/api"
             APP_NAME="api-prod"
@@ -48,6 +52,10 @@ jobs:
             DIR="/var/www/dev/api"
             APP_NAME="api-dev"
           fi
+          
+          echo "Deploying to branch: ${GITHUB_REF##*/}"
+          echo "Directory: $DIR"
+          echo "App Name: $APP_NAME"
 
           # Adiciona o host às known_hosts
           ssh-keyscan -H ${{ secrets.EC2_HOST }} >> ~/.ssh/known_hosts
@@ -55,30 +63,23 @@ jobs:
           # Garante que o diretório existe
           ssh ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} "sudo mkdir -p $DIR && sudo chown -R ${{ secrets.EC2_USER }}:${{ secrets.EC2_USER }} $DIR"
 
-          # Envia o artefato
+          # Envia o artefato para o diretório correto
           scp artifacts/api.tar.gz ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:$DIR/api.tar.gz
 
-          # Deploy no servidor
-          ssh ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
+          # 2. Execute the remote script, passing in the variables from the runner.
+          # Notice the heredoc is now << EOF (no quotes) to allow variable expansion.
+          ssh ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << EOF
             set -e
             
-            # Carrega NVM
+            # Carrega NVM. Note the backslash before $ to ensure it's evaluated on the remote server.
             export NVM_DIR="/home/ubuntu/.nvm"
-            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-            [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+            [ -s "\$NVM_DIR/nvm.sh" ] && \. "\$NVM_DIR/nvm.sh"
+            [ -s "\$NVM_DIR/bash_completion" ] && \. "\$NVM_DIR/bash_completion"
             
-            # Define variáveis baseadas na branch
-            if [ "${GITHUB_REF##*/}" == "main" ]; then
-              DIR="/var/www/prod/api"
-              APP_NAME="api-prod"
-            else
-              DIR="/var/www/dev/api"
-              APP_NAME="api-dev"
-            fi
-            
+            # Change to the correct directory using the variable from the runner
             cd $DIR
             
-            # Para a aplicação se estiver rodando
+            # Stop the correct application using the variable from the runner
             pm2 stop $APP_NAME || true
             pm2 delete $APP_NAME || true
             
