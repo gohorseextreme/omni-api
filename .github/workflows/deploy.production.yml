@@ -82,8 +82,7 @@ jobs:
             pm2 stop $APP_NAME || true
             pm2 delete $APP_NAME || true
             
-            # Limpa e extrai arquivos
-            rm -rf dist/
+            # Extrai arquivos
             tar -xzf api.tar.gz
             rm api.tar.gz
             
