@@ -14,6 +14,12 @@ jobs:
       - name: Checkout código
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'  # Ajuste para a versão que você usa
+          cache: 'npm'
+
       - name: Instalar dependências
         run: npm ci
 
@@ -24,8 +30,10 @@ jobs:
         run: |
           mkdir -p artifacts
           tar -czf artifacts/api.tar.gz \
-            -C dist . \
-            -C .. package.json package-lock.json
+            dist/ \
+            package.json \
+            package-lock.json \
+            ecosystem.config.js
 
       - name: Configurar SSH
         uses: webfactory/ssh-agent@v0.9.0
@@ -42,26 +50,48 @@ jobs:
             APP_NAME="api-dev"
           fi
 
-          # garante que o diretório existe
-          ssh -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} "mkdir -p $DIR"
+          # Adiciona o host às known_hosts
+          ssh-keyscan -H ${{ secrets.EC2_HOST }} >> ~/.ssh/known_hosts
 
-          # envia o artefato
-          scp -o StrictHostKeyChecking=no artifacts/api.tar.gz \
-            ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:$DIR/api.tar.gz
+          # Garante que o diretório existe
+          ssh ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} "sudo mkdir -p $DIR && sudo chown -R ${{ secrets.EC2_USER }}:${{ secrets.EC2_USER }} $DIR"
 
+          # Envia o artefato
+          scp artifacts/api.tar.gz ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:$DIR/api.tar.gz
 
-          # extrai, remove o .tar.gz e reinicia via PM2
-          ssh -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << EOF
+          # Deploy no servidor
+          ssh ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
             set -e
+            
+            # Carrega NVM
             export NVM_DIR="/home/ubuntu/.nvm"
-            [ -s "\$NVM_DIR/nvm.sh" ] && \. "\$NVM_DIR/nvm.sh"
-            [ -s "\$NVM_DIR/bash_completion" ] && \. "\$NVM_DIR/bash_completion"
-
+            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+            [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+            
+            # Define variáveis baseadas na branch
+            if [ "${GITHUB_REF##*/}" == "main" ]; then
+              DIR="/var/www/prod/api"
+              APP_NAME="api-prod"
+            else
+              DIR="/var/www/dev/api"
+              APP_NAME="api-dev"
+            fi
+            
             cd $DIR
-            rm -rf dist && mkdir dist
-            tar -xzf api.tar.gz -C .
+            
+            # Para a aplicação se estiver rodando
+            pm2 stop $APP_NAME || true
+            pm2 delete $APP_NAME || true
+            
+            # Limpa e extrai arquivos
+            rm -rf dist/
+            tar -xzf api.tar.gz
             rm api.tar.gz
-            npm ci
-
-            pm2 startOrReload /home/ubuntu/ecosystem.config.js --only $APP_NAME
+            
+            # Instala dependências de produção
+            npm ci --only=production
+            
+            # Inicia a aplicação
+            pm2 start ecosystem.config.js --only $APP_NAME
+            pm2 save
           EOF
