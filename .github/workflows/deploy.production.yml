@@ -32,7 +32,8 @@ jobs:
           tar -czf artifacts/api.tar.gz \
             dist/ \
             package.json \
-            package-lock.json
+            package-lock.json \
+            ecosystem.config.js
 
       - name: Configurar SSH
         uses: webfactory/ssh-agent@v0.9.0
@@ -82,7 +83,8 @@ jobs:
             pm2 stop $APP_NAME || true
             pm2 delete $APP_NAME || true
             
-            # Extrai arquivos
+            # Limpa e extrai arquivos
+            rm -rf dist/
             tar -xzf api.tar.gz
             rm api.tar.gz
             
@@ -90,6 +92,6 @@ jobs:
             npm ci --only=production
             
             # Inicia a aplicação
-            pm2 startOrReload /home/ubuntu/ecosystem.config.js --only $APP_NAME
+            pm2 start ecosystem.config.js --only $APP_NAME
             pm2 save
           EOF
