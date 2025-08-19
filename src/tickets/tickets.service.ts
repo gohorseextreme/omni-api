@@ -125,8 +125,10 @@ export class TicketsService {
       createTicketMessageDto.entry[0].changes[0].value.messages[0];
     let message: string;
 
-    // Verifica o tipo da mensagem (áudio, imagem ou texto)
+    // Verifica o tipo de mensagem recebida
     let messageObj: MessageData;
+    let ratingFromList: number | null = null;
+    let replyToMessageId: string | null = null;
     if (messageData.type === 'audio' && messageData.audio) {
       const audioResult = await this.processAudioMessage(
         messageData.audio.id,
@@ -169,21 +171,46 @@ export class TicketsService {
         content: message,
         type: TicketMessageType.TEXT,
       };
+    } else if (
+      messageData.type === 'interactive' &&
+      messageData.interactive?.type === 'list_reply'
+    ) {
+      message = messageData.interactive.list_reply?.title || '';
+      messageObj = {
+        content: message,
+        type: TicketMessageType.TEXT,
+      };
+      ratingFromList = this.extractRatingFromListReplyId(
+        messageData?.interactive?.list_reply?.id || '',
+      );
+      replyToMessageId = messageData.context?.id ?? null;
     } else {
       throw new Error('Tipo de mensagem não suportado');
     }
 
     // Verifica se é uma avaliação (número de 1 a 5)
-    const isRating = this.isRatingMessage(message);
+    const isRating = ratingFromList ?? this.isRatingMessage(message);
     if (isRating) {
-      const recentClosedTicket = await this.findRecentClosedTicketWithoutScore(
-        customer.id,
-        workflow.companyId,
-      );
+      let ticketToRate: Ticket | null = null;
+      if (replyToMessageId) {
+        ticketToRate = await this.ticketRepository.findOne({
+          where: { ratingRequestMessageId: replyToMessageId },
+          relations: ['customer', 'agent'],
+        });
+      } else {
+        ticketToRate = await this.findRecentClosedTicketWithoutScore(
+          customer.id,
+          workflow.companyId,
+        );
+      }
 
-      if (recentClosedTicket) {
-        await this.updateTicketScore(recentClosedTicket.id, isRating);
-        await this.sendRatingConfirmationMessage(recentClosedTicket, isRating);
+      if (ticketToRate) {
+        await this.updateTicketScore(
+          ticketToRate.id,
+          isRating,
+          ticketToRate.companyId,
+        );
+        await this.sendRatingConfirmationMessage(ticketToRate, isRating);
         return;
       }
     }
@@ -316,7 +343,7 @@ export class TicketsService {
         senderType: TicketMessageSender.AI,
         messageType: TicketMessageType.TEXT,
       });
-      this.chatGateway.emitNewMessage({
+      this.chatGateway.emitNewMessage(ticket.companyId, {
         ...ticketMessage,
         createdAt: new Date(),
       });
@@ -403,7 +430,7 @@ export class TicketsService {
         senderIdentifier: 'OMNIFY',
         messageType: TicketMessageType.TEXT,
       });
-      this.chatGateway.emitNewMessage(ticketMessage);
+      this.chatGateway.emitNewMessage(ticket.companyId, ticketMessage);
       await this.ticketMessageRepository.save(ticketMessage);
     } catch (error) {
       console.error(
@@ -428,6 +455,10 @@ export class TicketsService {
     }
 
     const updatedTicket = await this.ticketRepository.save(ticket);
+
+    if (changeTicketStatusDto.status === TicketStatus.CLOSED) {
+      await this.sendRatingRequestMessage(updatedTicket);
+    }
 
     // Emitir evento de mudança de status
     this.eventEmitter.emit('ticket.status.changed', {
@@ -481,7 +512,7 @@ export class TicketsService {
     );
 
     await this.ticketMessageRepository.save(ticketMessage);
-    this.chatGateway.emitNewMessage(ticketMessage);
+    this.chatGateway.emitNewMessage(ticket.companyId, ticketMessage);
 
     return ticketMessage;
   }
@@ -517,7 +548,7 @@ export class TicketsService {
     await this.sendImageToWhatsapp(ticket, s3ImageUrl, currentUser.name);
 
     await this.ticketMessageRepository.save(ticketMessage);
-    this.chatGateway.emitNewMessage(ticketMessage);
+    this.chatGateway.emitNewMessage(ticket.companyId, ticketMessage);
 
     return ticketMessage;
   }
@@ -745,6 +776,10 @@ export class TicketsService {
 
     // envia mensagem para o whatsapp
     await this.sendMessageToWhatsapp(ticket, messageContent);
+
+    if (transferTicketDto.closeTicket) {
+      await this.sendRatingRequestMessage(ticket);
+    }
 
     return await updateQuery.execute();
   }
@@ -1068,7 +1103,7 @@ export class TicketsService {
       });
     }
 
-    this.chatGateway.emitNewMessage(ticketMessage);
+    this.chatGateway.emitNewMessage(companyId, ticketMessage);
     this.eventEmitter.emit('ticket.message.created', {
       ticketId: ticketId,
       companyId: companyId,
@@ -1475,17 +1510,7 @@ export class TicketsService {
     currentUser: User,
   ): Promise<string> {
     if (transferTicketDto.closeTicket) {
-      return `Obrigado por entrar em contato! Foi um prazer te ajudar até aqui! 😊
-
-Para nos ajudar a melhorar nosso atendimento, você poderia avaliar sua experiência conosco?
-
-👍 5 - Excelente
-👌 4 - Bom
-😐 3 - Regular
-👎 2 - Ruim
-👎 1 - Péssimo
-
-Sua opinião é muito importante para nós!`;
+      return `Obrigado por entrar em contato! Foi um prazer te ajudar até aqui! 😊`;
     }
 
     if (transferTicketDto.userId) {
@@ -1534,6 +1559,22 @@ Sua opinião é muito importante para nós!`;
   }
 
   /**
+   * Extrai a nota de uma resposta interativa do WhatsApp
+   * @param id ID enviado pelo WhatsApp (ex: rating_5)
+   * @returns Número da avaliação ou null se não for válido
+   */
+  private extractRatingFromListReplyId(id: string): number | null {
+    const match = id.match(/^rating_(\d)$/);
+    if (match) {
+      const rating = parseInt(match[1], 10);
+      if (rating >= 1 && rating <= 5) {
+        return rating;
+      }
+    }
+    return null;
+  }
+
+  /**
    * Busca um ticket fechado recentemente sem score
    * @param customerId ID do cliente
    * @param companyId ID da empresa
@@ -1543,15 +1584,12 @@ Sua opinião é muito importante para nós!`;
     customerId: number,
     companyId: number,
   ): Promise<Ticket | null> {
-    const oneHourAgo = new Date(Date.now() - 1 * 60 * 60 * 1000);
-
     return await this.ticketRepository.findOne({
       where: {
         customerId,
         companyId,
         status: TicketStatus.CLOSED,
         score: 0, // Assumindo que tickets sem avaliação têm score 0
-        updatedAt: Between(oneHourAgo, new Date()),
       },
       relations: ['customer', 'agent'],
       order: { updatedAt: 'DESC' },
@@ -1566,8 +1604,83 @@ Sua opinião é muito importante para nós!`;
   private async updateTicketScore(
     ticketId: number,
     score: number,
+    companyId: number,
   ): Promise<void> {
-    await this.ticketRepository.update(ticketId, { score });
+    await this.ticketRepository.update(ticketId, {
+      score,
+      ratingRequestMessageId: null,
+    });
+    this.chatGateway.emitTicketUpdated({ ticketId, score, companyId });
+  }
+
+  /**
+   * Envia uma mensagem interativa solicitando a avaliação do atendimento
+   * @param ticket Ticket fechado
+   */
+  private async sendRatingRequestMessage(ticket: Ticket): Promise<void> {
+    const payload = {
+      messaging_product: 'whatsapp',
+      to: ticket.customer.phone,
+      type: 'interactive',
+      interactive: {
+        type: 'list',
+        header: { type: 'text', text: 'Como você avalia nosso atendimento?' },
+        body: { text: 'Sua opinião é muito importante para nós.' },
+        action: {
+          button: 'Avaliar',
+          sections: [
+            {
+              title: 'Escolha uma opção',
+              rows: [
+                { id: 'rating_5', title: '5 - Excelente' },
+                { id: 'rating_4', title: '4 - Bom' },
+                { id: 'rating_3', title: '3 - Regular' },
+                { id: 'rating_2', title: '2 - Ruim' },
+                { id: 'rating_1', title: '1 - Péssimo' },
+              ],
+            },
+          ],
+        },
+      },
+    };
+
+    try {
+      const integration =
+        await this.integrationsService.findActiveIntegrationByCompanyIdAndType(
+          ticket.companyId,
+          IntegrationType.WHATSAPP,
+        );
+      const integrationConfig = integration?.config as {
+        access_token: string;
+        waba_id: string;
+        phoneNumbers: { data: { id: string }[] };
+      };
+
+      const response = await lastValueFrom(
+        this.httpService.post(
+          `https://graph.facebook.com/v22.0/${integrationConfig.phoneNumbers.data[0].id}/messages`,
+          payload,
+          {
+            headers: {
+              Authorization: `Bearer ${process.env.META_ACESS_TOKEN}`,
+              'Content-Type': 'application/json',
+            },
+          },
+        ),
+      );
+
+      const messageId = response?.data?.messages?.[0]?.id;
+      if (messageId) {
+        await this.ticketRepository.update(ticket.id, {
+          ratingRequestMessageId: messageId,
+        });
+      }
+    } catch (error) {
+      console.error(
+        'Erro ao enviar mensagem de avaliação para WhatsApp:',
+        error.response?.data || error.message,
+      );
+    }
   }
 
   /**
