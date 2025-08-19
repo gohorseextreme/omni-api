@@ -22,8 +22,10 @@ jobs:
 
       - name: Empacotar artefato
         run: |
-          tar -czf api.tar.gz -C dist . -C .. package.json
-          mkdir -p artifacts && mv api.tar.gz artifacts/
+          mkdir -p artifacts
+          tar -czf artifacts/api.tar.gz \
+            -C dist . \
+            -C .. package.json package-lock.json
 
       - name: Configurar SSH
         uses: webfactory/ssh-agent@v0.9.0
