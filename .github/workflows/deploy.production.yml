@@ -91,6 +91,6 @@ jobs:
             npm ci --only=production
             
             # Inicia a aplicação
-            pm2 start ecosystem.config.js --only $APP_NAME
+            pm2 start /home/ubuntu/ecosystem.config.js --only $APP_NAME
             pm2 save
           EOF
