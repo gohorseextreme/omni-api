@@ -32,8 +32,7 @@ jobs:
           tar -czf artifacts/api.tar.gz \
             dist/ \
             package.json \
-            package-lock.json \
-            ecosystem.config.js
+            package-lock.json
 
       - name: Configurar SSH
         uses: webfactory/ssh-agent@v0.9.0
