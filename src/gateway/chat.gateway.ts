@@ -8,6 +8,8 @@ import {
 import { Server, Socket } from 'socket.io';
 import { TicketMessage } from 'src/tickets/entities/ticket-message.entity';
 import { Ticket } from 'src/tickets/entities/ticket.entity';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 
 @WebSocketGateway({
   cors: {
@@ -17,25 +19,60 @@ import { Ticket } from 'src/tickets/entities/ticket.entity';
 export class ChatGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+  ) {}
+
   @WebSocketServer() server: Server;
+
+  private getCompanyRoom(companyId: number) {
+    return `company-${companyId}`;
+  }
 
   afterInit() {
     console.log('WebSocket Server Initialized');
   }
 
   handleConnection(client: Socket) {
-    console.log('Client connected:', client.id);
+    const token = client.handshake.auth?.token;
+    try {
+      const payload = this.jwtService.verify(token, {
+        secret: this.configService.get<string>('JWT_SECRET'),
+      });
+      const room = this.getCompanyRoom(payload.companyId);
+      client.join(room);
+      console.log('Client connected:', client.id, 'room:', room);
+    } catch {
+      console.log('Invalid token, disconnecting client:', client.id);
+      client.disconnect();
+    }
   }
 
   handleDisconnect(client: Socket) {
     console.log('Client disconnected:', client.id);
   }
 
-  emitNewMessage(message: TicketMessage) {
-    this.server.emit('new_message', message);
+  emitNewMessage(companyId: number, message: TicketMessage) {
+    this.server.to(this.getCompanyRoom(companyId)).emit('new_message', message);
   }
 
   emitNewTicket(ticket: Ticket) {
-    this.server.emit('new_ticket', ticket);
+    this.server
+      .to(this.getCompanyRoom(ticket.companyId))
+      .emit('new_ticket', ticket);
+  }
+
+  emitTicketUpdated(update: {
+    ticketId: number;
+    companyId: number;
+    status?: string;
+    priority?: string;
+    summary?: string;
+    areaId?: number;
+    score?: number;
+  }) {
+    const { companyId, ...rest } = update;
+    this.server.to(this.getCompanyRoom(companyId)).emit('ticket_updated', rest);
   }
 }

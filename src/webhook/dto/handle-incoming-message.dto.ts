@@ -66,6 +66,36 @@ class WebhookMessageImageDto {
   caption?: string;
 }
 
+class WebhookMessageInteractiveListReplyDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  title: string;
+
+  @IsString()
+  @IsOptional()
+  description?: string;
+}
+
+class WebhookMessageInteractiveDto {
+  @IsString()
+  type: string;
+
+  @ValidateNested()
+  @Type(() => WebhookMessageInteractiveListReplyDto)
+  @IsOptional()
+  list_reply?: WebhookMessageInteractiveListReplyDto;
+}
+
+class WebhookMessageContextDto {
+  @IsString()
+  from: string;
+
+  @IsString()
+  id: string;
+}
+
 class WebhookMessageDto {
   @IsString()
   from: string;
@@ -90,6 +120,16 @@ class WebhookMessageDto {
   @Type(() => WebhookMessageImageDto)
   @IsOptional()
   image?: WebhookMessageImageDto;
+
+  @ValidateNested()
+  @Type(() => WebhookMessageInteractiveDto)
+  @IsOptional()
+  interactive?: WebhookMessageInteractiveDto;
+
+  @ValidateNested()
+  @Type(() => WebhookMessageContextDto)
+  @IsOptional()
+  context?: WebhookMessageContextDto;
 
   @IsString()
   type: string;

@@ -44,6 +44,13 @@ export class Ticket {
   score: number;
 
   @Column({
+    name: 'rating_request_message_id',
+    nullable: true,
+    type: 'varchar',
+  })
+  ratingRequestMessageId: string | null;
+
+  @Column({
     type: 'json',
     nullable: true,
   })
