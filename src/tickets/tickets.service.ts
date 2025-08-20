@@ -24,7 +24,6 @@ import { ChangeTicketStatusDto } from './dto/change-ticket-status.dto';
 import { User, UserRole } from 'src/entities/user.entity';
 import { UsersService } from 'src/users/users.service';
 import { SendMessageDto } from './dto/send-message.dto';
-import { VeraiService } from 'src/verai/verai.service';
 import { TeamsService } from 'src/teams/teams.service';
 import { OpenAIService } from 'src/integrations/openai/openai.service';
 import { OpenAIChatMessage } from 'src/utils/types/openai.types';
@@ -79,7 +78,6 @@ export class TicketsService {
     private readonly usersService: UsersService,
     private readonly httpService: HttpService,
     private readonly chatGateway: ChatGateway,
-    private readonly veraiService: VeraiService,
     private readonly teamsService: TeamsService,
     private readonly llmService: OpenAIService,
     private readonly workflowsService: WorkflowsService,

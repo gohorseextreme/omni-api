@@ -1,12 +1,12 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { UsersService } from './users.service';
+import { UsersService } from 'src/users/users.service';
 import { User } from '../entities/user.entity';
-import { UsersController } from './users.controller';
+import { UsersController } from 'src/users/users.controller';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
-import { UtilsModule } from 'src/utils/utils.module';
-import { TicketsModule } from 'src/tickets/tickets.module';
+import { UtilsModule } from 'src/modules/utils.module';
+import { TicketsModule } from 'src/modules/tickets.module';
 
 @Module({
   imports: [

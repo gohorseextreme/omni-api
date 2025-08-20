@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { SubscriptionService } from './subscription.service';
-import { SubscriptionController } from './subscription.controller';
+import { SubscriptionService } from '../subscription/subscription.service';
+import { SubscriptionController } from '../subscription/subscription.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Subscription } from 'src/entities/subscription.entity';
 import { UsageTracking } from 'src/entities/usage-tracking.entity';
 import { JwtModule } from '@nestjs/jwt';
-import { StripeModule } from '../integrations/stripe/stripe.module';
+import { StripeModule } from 'src/modules/stripe.module';
 import { Payment } from 'src/entities/payments.entity';
 
 @Module({

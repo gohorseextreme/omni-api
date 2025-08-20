@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { StripeService } from './stripe.service';
+import { StripeService } from 'src/integrations/stripe/stripe.service';
 
 @Module({
   providers: [StripeService],
