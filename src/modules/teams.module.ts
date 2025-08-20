@@ -7,7 +7,7 @@ import { User } from 'src/entities/user.entity';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 import { UsersAreas } from 'src/entities/users_areas.entity';
-import { S3Service } from 'src/integrations/aws/s3.service';
+import { S3Service } from 'src/config/s3.service';
 
 @Module({
   imports: [

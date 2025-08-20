@@ -32,7 +32,6 @@ import { Customer } from 'src/entities/customer.entity';
 import { WorkflowsService } from 'src/workflows/workflows.service';
 import { Workflow } from 'src/entities/workflow.entity';
 import { TransferTicketDto } from './dto/transfer-ticket.dto';
-import { S3Service } from 'src/integrations/aws/s3.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
 import { FindAllTicketsDto } from './dto/find-all-tickets.dto';
@@ -41,6 +40,7 @@ import { IntegrationType } from 'src/entities/integration.entity';
 import { SubscriptionService } from 'src/subscription/subscription.service';
 import { Feature } from 'src/entities/usage-tracking.entity';
 import { UploadFileDto } from 'src/teams/dto/upload-image.dto';
+import { S3Service } from 'src/config/s3.service';
 
 interface MessageData {
   content: string;

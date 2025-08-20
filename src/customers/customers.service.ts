@@ -12,10 +12,10 @@ import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import axios from 'axios';
-import { S3Service } from 'src/integrations/aws/s3.service';
 import { FindAllCustomersDto } from './dto/find-all-customers.dto';
 import { UploadFileDto } from './dto/upload-image.dto';
 import { TicketsService } from 'src/tickets/tickets.service';
+import { S3Service } from 'src/config/s3.service';
 
 @Injectable()
 export class CustomersService {

@@ -23,7 +23,6 @@ import { OpenAIService } from '../integrations/openai/openai.service';
 import { WorkflowsService } from '../workflows/workflows.service';
 import { Workflow } from 'src/entities/workflow.entity';
 import { WorkflowsChannels } from 'src/entities/workflows-channels.entity';
-import { S3Service } from '../integrations/aws/s3.service';
 import { PageService } from '../utils/services/page.service';
 import { InteractionExample } from 'src/entities/interaction-example.entity';
 import { TeamsToRedirect } from 'src/entities/teams-to-redirect.entity';
@@ -31,6 +30,7 @@ import { UsersAreas } from 'src/entities/users_areas.entity';
 import { AgentsllmKnowledgeBase } from 'src/entities/agents-llm-knowledge-base.entity';
 import { SubscriptionModule } from 'src/modules/subscription.module';
 import { JwtModule } from '@nestjs/jwt';
+import { S3Service } from 'src/config/s3.service';
 
 @Module({
   imports: [

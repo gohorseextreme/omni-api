@@ -7,9 +7,9 @@ import { User } from 'src/entities/user.entity';
 import { UsersAreas } from 'src/entities/users_areas.entity';
 import { In } from 'typeorm';
 import { UpdateTeamDto } from './dto/update-team.dto';
-import { S3Service } from 'src/integrations/aws/s3.service';
 import { UploadFileDto } from './dto/upload-image.dto';
 import { FindAllTeamsDto } from './dto/find-all-teams.dto';
+import { S3Service } from 'src/config/s3.service';
 
 @Injectable()
 export class TeamsService {

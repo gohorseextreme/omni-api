@@ -17,9 +17,9 @@ import { WorkflowsModule } from 'src/modules/workflows.module';
 import { SubscriptionModule } from 'src/modules/subscription.module';
 import { StripeModule } from 'src/modules/stripe.module';
 import { OpenAIService } from 'src/integrations/openai/openai.service';
-import { S3Service } from 'src/integrations/aws/s3.service';
 import { IntegrationsService } from 'src/integrations/integrations.service';
 import { Integration } from 'src/entities/integration.entity';
+import { S3Service } from 'src/config/s3.service';
 
 @Module({
   imports: [
