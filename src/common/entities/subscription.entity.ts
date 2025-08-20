@@ -30,7 +30,7 @@ export enum SubscriptionStatus {
 }
 
 @Entity('subscriptions')
-export class Subscription {
+export class SubscriptionEntity {
   @PrimaryGeneratedColumn()
   id: number;
 

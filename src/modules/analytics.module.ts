@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { AnalyticsController } from 'src/analytics/analytics.controller';
-import { AnalyticsService } from 'src/analytics/analytics.service';
-import { TicketsModule } from 'src/modules/tickets.module';
+import { AnalyticsController } from '@analytics/analytics.controller';
+import { AnalyticsService } from '@analytics/analytics.service';
+import { TicketsModule } from '@modules/tickets.module';
 import { JwtModule } from '@nestjs/jwt';
-import { TeamsModule } from 'src/modules/teams.module';
-import { UsersModule } from 'src/modules/users.module';
+import { TeamsModule } from '@modules/teams.module';
+import { UsersModule } from '@modules/users.module';
 
 @Module({
   imports: [TicketsModule, TeamsModule, JwtModule, UsersModule],

@@ -11,7 +11,7 @@ import { IntegrationsService } from './integrations.service';
 import { AuthGuard } from 'src/guards/auth.guard';
 import { IntegrationType } from 'src/entities/integration.entity';
 import { FreshdeskIntegrationDto } from './dto/freshdesk-integration.dto';
-import { FeatureFlag } from 'src/decorators/feature.decorator';
+import { FeatureFlag } from 'src/common/decorators/feature.decorator';
 import { Feature } from 'src/entities/usage-tracking.entity';
 import { SubscriptionGuard } from 'src/guards/subscription.guard';
 import { UsageLimitGuard } from 'src/guards/usage-limit.guard';

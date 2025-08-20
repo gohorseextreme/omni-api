@@ -17,7 +17,7 @@ import { TeamsService } from './teams.service';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { AuthGuard } from 'src/guards/auth.guard';
 import { UpdateTeamDto } from './dto/update-team.dto';
-import { Roles } from 'src/decorators/roles.decorator';
+import { Roles } from 'src/common/decorators/roles.decorator';
 import { UserRole } from 'src/entities/user.entity';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { UploadFileDto } from './dto/upload-image.dto';
@@ -37,7 +37,7 @@ export class TeamsController {
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Get()
-  findAll(@Request() req, @Query() findAllTeamsDto: FindAllTeamsDto,) {
+  findAll(@Request() req, @Query() findAllTeamsDto: FindAllTeamsDto) {
     return this.teamsService.findAll(req.user.companyId, findAllTeamsDto);
   }
 
