@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { PageService } from './services/page.service';
+import { PageService } from 'src/utils/services/page.service';
 
 @Module({
   providers: [PageService],

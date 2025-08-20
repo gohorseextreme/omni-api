@@ -2,22 +2,22 @@ import { forwardRef, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { AuthService } from './auth.service';
-import { UsersModule } from '../users/users.module';
-import { CompaniesModule } from '../companies/companies.module';
-import { AuthController } from './auth.controller';
-import { jwtConstants } from './constants';
+import { AuthService } from 'src/auth/auth.service';
+import { UsersModule } from 'src/modules/users.module';
+import { CompaniesModule } from 'src/modules/companies.module';
+import { AuthController } from 'src/auth/auth.controller';
+import { jwtConstants } from 'src/auth/constants';
 import { User } from '../entities/user.entity';
 import { UsersService } from 'src/users/users.service';
 import { CompaniesService } from 'src/companies/companies.service';
-import { UtilsModule } from 'src/utils/utils.module';
+import { UtilsModule } from 'src/modules/utils.module';
 import { Company } from 'src/entities/company.entity';
 import { HttpModule } from '@nestjs/axios';
-import { TicketsModule } from 'src/tickets/tickets.module';
+import { TicketsModule } from 'src/modules/tickets.module';
 import { ForgotPasswordToken } from '../entities/forgot-password-tokens.entity';
-import { SubscriptionModule } from 'src/subscription/subscription.module';
-import { StripeModule } from 'src/integrations/stripe/stripe.module';
-import { MailerliteModule } from 'src/integrations/mailerlite/mailerlite.module';
+import { SubscriptionModule } from 'src/modules/subscription.module';
+import { StripeModule } from 'src/modules/stripe.module';
+import { MailerliteModule } from 'src/modules/mailerlite.module';
 @Module({
   imports: [
     ConfigModule,

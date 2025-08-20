@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { MailerLiteService } from './mailerlite.service';
+import { MailerLiteService } from 'src/integrations/mailerlite/mailerlite.service';
 
 @Module({
   providers: [MailerLiteService],

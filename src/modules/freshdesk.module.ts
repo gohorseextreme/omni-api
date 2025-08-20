@@ -1,36 +1,35 @@
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { FreshdeskService } from './freshdesk.service';
-import { FreshdeskEventListener } from './freshdesk-event.listener';
-import { IntegrationsService } from '../integrations.service';
+import { FreshdeskService } from '../integrations/freshdesk/freshdesk.service';
+import { FreshdeskEventListener } from '../integrations/freshdesk/freshdesk-event.listener';
+import { IntegrationsService } from '../integrations/integrations.service';
 import { Integration } from 'src/entities/integration.entity';
-import { TicketsService } from '../../tickets/tickets.service';
+import { TicketsService } from '../tickets/tickets.service';
 import { Ticket } from 'src/entities/ticket.entity';
 import { TicketMessage } from 'src/entities/ticket-message.entity';
-import { CustomersService } from '../../customers/customers.service';
+import { CustomersService } from '../customers/customers.service';
 import { Customer } from 'src/entities/customer.entity';
-import { CompaniesService } from '../../companies/companies.service';
+import { CompaniesService } from '../companies/companies.service';
 import { Company } from 'src/entities/company.entity';
-import { AgentsService } from '../../agents/agents.service';
+import { AgentsService } from '../agents/agents.service';
 import { Agent } from 'src/entities/agent.entity';
-import { UsersService } from '../../users/users.service';
+import { UsersService } from '../users/users.service';
 import { User } from 'src/entities/user.entity';
-import { ChatGateway } from '../../gateway/chat.gateway';
-import { VeraiService } from '../../verai/verai.service';
-import { TeamsService } from '../../teams/teams.service';
+import { ChatGateway } from '../gateway/chat.gateway';
+import { TeamsService } from '../teams/teams.service';
 import { Team } from 'src/entities/teams.entity';
-import { OpenAIService } from '../openai/openai.service';
-import { WorkflowsService } from '../../workflows/workflows.service';
+import { OpenAIService } from '../integrations/openai/openai.service';
+import { WorkflowsService } from '../workflows/workflows.service';
 import { Workflow } from 'src/entities/workflow.entity';
 import { WorkflowsChannels } from 'src/entities/workflows-channels.entity';
-import { S3Service } from '../aws/s3.service';
-import { PageService } from '../../utils/services/page.service';
+import { S3Service } from '../integrations/aws/s3.service';
+import { PageService } from '../utils/services/page.service';
 import { InteractionExample } from 'src/entities/interaction-example.entity';
 import { TeamsToRedirect } from 'src/entities/teams-to-redirect.entity';
 import { UsersAreas } from 'src/entities/users_areas.entity';
 import { AgentsllmKnowledgeBase } from 'src/entities/agents-llm-knowledge-base.entity';
-import { SubscriptionModule } from 'src/subscription/subscription.module';
+import { SubscriptionModule } from 'src/modules/subscription.module';
 import { JwtModule } from '@nestjs/jwt';
 
 @Module({
@@ -65,7 +64,6 @@ import { JwtModule } from '@nestjs/jwt';
     AgentsService,
     UsersService,
     ChatGateway,
-    VeraiService,
     TeamsService,
     OpenAIService,
     WorkflowsService,

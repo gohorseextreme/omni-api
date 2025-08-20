@@ -3,21 +3,19 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { TicketsModule } from './tickets/tickets.module';
-import { CustomersModule } from './customers/customers.module';
-import { WebhookModule } from './webhook/webhook.module';
-import { CompaniesModule } from './companies/companies.module';
-import { AuthModule } from './auth/auth.module';
-import { UsersModule } from './users/users.module';
-import { AgentsModule } from './agents/agents.module';
-import { IntegrationsModule } from './integrations/integrations.module';
-import { VeraiModule } from './verai/verai.module';
-import { TeamsModule } from './teams/teams.module';
-import { UtilsModule } from './utils/utils.module';
-import { AnalyticsModule } from './analytics/analytics.module';
-import { WorkflowsModule } from './workflows/workflows.module';
+import { TicketsModule } from './modules/tickets.module';
+import { CustomersModule } from 'src/modules/customers.module';
+import { WebhookModule } from './modules/webhook.module';
+import { CompaniesModule } from 'src/modules/companies.module';
+import { AuthModule } from 'src/modules/auth.module';
+import { UsersModule } from 'src/modules/users.module';
+import { AgentsModule } from 'src/modules/agents.module';
+import { TeamsModule } from 'src/modules/teams.module';
+import { UtilsModule } from 'src/modules/utils.module';
+import { AnalyticsModule } from 'src/modules/analytics.module';
+import { WorkflowsModule } from './modules/workflows.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
-import { SubscriptionModule } from './subscription/subscription.module';
+import { SubscriptionModule } from './modules/subscription.module';
 import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
@@ -45,8 +43,6 @@ import { ScheduleModule } from '@nestjs/schedule';
     AuthModule,
     UsersModule,
     AgentsModule,
-    IntegrationsModule,
-    VeraiModule,
     TeamsModule,
     UtilsModule,
     AnalyticsModule,

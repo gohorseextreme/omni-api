@@ -1,42 +1,40 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
-import { TicketsService } from './tickets.service';
-import { TicketsController } from './tickets.controller';
+import { TicketsService } from '../tickets/tickets.service';
+import { TicketsController } from '../tickets/tickets.controller';
 import { Ticket } from '../entities/ticket.entity';
 import { TicketMessage } from '../entities/ticket-message.entity';
-import { CustomersModule } from '../customers/customers.module';
+import { CustomersModule } from 'src/modules/customers.module';
 import { CompaniesService } from 'src/companies/companies.service';
 import { Company } from 'src/entities/company.entity';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 import { ChatGateway } from 'src/gateway/chat.gateway';
-import { AgentsModule } from 'src/agents/agents.module';
-import { UsersModule } from 'src/users/users.module';
+import { AgentsModule } from 'src/modules/agents.module';
+import { UsersModule } from 'src/modules/users.module';
 import { UsersService } from 'src/users/users.service';
 import { User } from 'src/entities/user.entity';
-import { VeraiModule } from 'src/verai/verai.module';
-import { VeraiService } from 'src/verai/verai.service';
-import { UtilsModule } from 'src/utils/utils.module';
-import { TeamsModule } from 'src/teams/teams.module';
-import { IntegrationsModule } from 'src/integrations/integrations.module';
-import { WorkflowsModule } from 'src/workflows/workflows.module';
+import { UtilsModule } from 'src/modules/utils.module';
+import { TeamsModule } from 'src/modules/teams.module';
+import { WorkflowsModule } from 'src/modules/workflows.module';
 import { S3Service } from 'src/integrations/aws/s3.service';
-import { SubscriptionModule } from 'src/subscription/subscription.module';
+import { SubscriptionModule } from 'src/modules/subscription.module';
+import { OpenAIService } from 'src/integrations/openai/openai.service';
+import { IntegrationsService } from 'src/integrations/integrations.service';
+import { Integration } from 'src/entities/integration.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Ticket, TicketMessage, Company, User]),
+    TypeOrmModule.forFeature([Ticket, TicketMessage, Company, User, Integration]),
     CustomersModule,
     HttpModule,
     JwtModule,
     ConfigModule,
     AgentsModule,
     UsersModule,
-    VeraiModule,
     UtilsModule,
     TeamsModule,
-    IntegrationsModule,
     WorkflowsModule,
     SubscriptionModule
   ],
@@ -46,8 +44,9 @@ import { SubscriptionModule } from 'src/subscription/subscription.module';
     CompaniesService,
     ChatGateway,
     UsersService,
-    VeraiService,
     S3Service,
+    OpenAIService,
+    IntegrationsService
   ],
   exports: [TicketsService],
 })
