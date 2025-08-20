@@ -1,6 +1,8 @@
 export enum EnumS3Bucket {
   PROFILE_IMAGES = 'omni-profile-images',
   WHATSAPP_AUDIOS = 'omni-whatsapp-audios',
+  WHATSAPP_IMAGES = 'omni-whatsapp-images',
+  KNOWLEDGE_BASE = 'omni-knowledge-base',
 }
 
 export enum EnumS3Folder {

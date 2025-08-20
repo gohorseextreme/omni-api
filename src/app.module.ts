@@ -3,20 +3,20 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { TicketsModule } from './modules/tickets.module';
-import { CustomersModule } from 'src/modules/customers.module';
-import { WebhookModule } from './modules/webhook.module';
-import { CompaniesModule } from 'src/modules/companies.module';
-import { AuthModule } from 'src/modules/auth.module';
-import { UsersModule } from 'src/modules/users.module';
-import { AgentsModule } from 'src/modules/agents.module';
-import { TeamsModule } from 'src/modules/teams.module';
-import { UtilsModule } from 'src/modules/utils.module';
-import { AnalyticsModule } from 'src/modules/analytics.module';
-import { WorkflowsModule } from './modules/workflows.module';
+import { TicketsModule } from './modules/tickets/tickets.module';
+import { CustomersModule } from '@modules/customers/customers.module';
+import { WebhookModule } from './modules/webhook/webhook.module';
+import { CompaniesModule } from '@modules/companies/companies.module';
+import { AuthModule } from '@modules/auth/auth.module';
+import { UsersModule } from '@modules/users/users.module';
+import { AgentsModule } from '@modules/agents/agents.module';
+import { TeamsModule } from '@modules/teams/teams.module';
+import { AnalyticsModule } from '@modules/analytics/analytics.module';
+import { WorkflowsModule } from './modules/workflows/workflows.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
-import { SubscriptionModule } from './modules/subscription.module';
+import { SubscriptionModule } from '@modules/subscription/subscription.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { WhatsappModule } from './modules/integrations/whatsapp/whatsapp.module';
 
 @Module({
   imports: [
@@ -44,10 +44,10 @@ import { ScheduleModule } from '@nestjs/schedule';
     UsersModule,
     AgentsModule,
     TeamsModule,
-    UtilsModule,
     AnalyticsModule,
     WorkflowsModule,
     SubscriptionModule,
+    WhatsappModule
   ],
   controllers: [AppController],
   providers: [AppService],

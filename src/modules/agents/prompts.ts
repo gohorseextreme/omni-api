@@ -1,4 +1,4 @@
-import { InteractionExampleDto } from './dto/create-agent.dto';
+import { InteractionExampleDto } from './dto/agent.dto';
 
 export const screeningSystemPrompt = (
   agentName: string,

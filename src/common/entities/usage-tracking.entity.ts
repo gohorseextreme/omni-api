@@ -7,7 +7,7 @@ import {
   JoinColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Subscription } from './subscription.entity';
+import { SubscriptionEntity } from './subscription.entity';
 
 export enum Feature {
   TICKETS = 'TICKETS',
@@ -44,7 +44,7 @@ export class UsageTracking {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
-  @ManyToOne(() => Subscription, (subscription) => subscription.id)
+  @ManyToOne(() => SubscriptionEntity, (subscription) => subscription.id)
   @JoinColumn({ name: 'subscription_id' })
-  subscription: Subscription;
+  subscription: SubscriptionEntity;
 }

@@ -6,18 +6,19 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
 import { Agent } from '@entities/agent.entity';
-import { CreateAgentDto, InteractionExampleDto } from './dto/create-agent.dto';
+import { AgentDto, InteractionExampleDto } from './dto/agent.dto';
 import { User } from '@entities/user.entity';
-import { OpenAIService } from '@integrations/openai/openai.service';
-import { TeamsService } from '@teams/teams.service';
+import { OpenAIService } from '@modules/integrations/openai/openai.service';
+import { TeamsService } from '@modules/teams/teams.service';
 import { InteractionExample } from '@entities/interaction-example.entity';
 import { TeamsToRedirect } from '@entities/teams-to-redirect.entity';
 import { FindAllAgentsDto } from './dto/find-all-agents.dto';
 import { UploadFileDto } from './dto/upload-image.dto';
 import { AgentsllmKnowledgeBase } from '@entities/agents-llm-knowledge-base.entity';
-import { SubscriptionService } from '@subscription/subscription.service';
+import { SubscriptionService } from '@modules/subscription/subscription.service';
 import { Feature } from '@entities/usage-tracking.entity';
 import { S3Service } from '@config/s3.service';
+import { EnumS3Bucket } from '@constants/enum-aws.const';
 
 @Injectable()
 export class AgentsService {
@@ -74,7 +75,7 @@ export class AgentsService {
    * @param createAgentDto
    * @param currentUser
    */
-  async createAgent(createAgentDto: CreateAgentDto, currentUser: User) {
+  async createAgent(createAgentDto: AgentDto, currentUser: User) {
     await this.subscriptionService.updateUsage(
       Feature.AGENTS,
       currentUser.companyId,
@@ -210,7 +211,7 @@ export class AgentsService {
 
         const fileUrl = await this.s3Service.uploadFile(
           file,
-          'omni-knowledge-base',
+          EnumS3Bucket.KNOWLEDGE_BASE,
         );
 
         const agentsllmKnowledgeBaseCreated =
@@ -239,7 +240,7 @@ export class AgentsService {
    * @param currentUser
    */
   private async setupAgentConfiguration(
-    createAgentDto: CreateAgentDto,
+    createAgentDto: AgentDto,
     assistantId: string,
     currentUser: User,
   ): Promise<void> {
@@ -269,7 +270,7 @@ export class AgentsService {
    * @param currentUser
    */
   private async setupScreeningAgent(
-    createAgentDto: CreateAgentDto,
+    createAgentDto: AgentDto,
     assistantId: string,
     currentUser: User,
   ): Promise<void> {
@@ -303,7 +304,7 @@ export class AgentsService {
    * @param assistantId
    */
   private async setupSalesAgent(
-    createAgentDto: CreateAgentDto,
+    createAgentDto: AgentDto,
     assistantId: string,
   ): Promise<void> {
     if (!createAgentDto.products_or_services_knowledge_base) {

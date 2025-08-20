@@ -4,7 +4,7 @@ import {
   PutObjectCommand,
   DeleteObjectCommand,
 } from '@aws-sdk/client-s3';
-import { UploadFileDto } from '@teams/dto/upload-image.dto';
+import { UploadFileDto } from '@modules/teams/dto/upload-image.dto';
 import {
   AWS_ACCESS_KEY_ID,
   AWS_REGION,

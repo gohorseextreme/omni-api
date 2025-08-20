@@ -10,11 +10,11 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { TicketMessage } from './ticket-message.entity';
-import { Company } from 'src/entities/company.entity';
-import { Customer } from 'src/entities/customer.entity';
-import { Agent } from 'src/entities/agent.entity';
-import { Team } from 'src/entities/teams.entity';
-import { User } from 'src/entities/user.entity';
+import { Company } from '@entities/company.entity';
+import { Customer } from '@entities/customer.entity';
+import { Agent } from '@entities/agent.entity';
+import { Team } from '@entities/teams.entity';
+import { User } from '@entities/user.entity';
 
 export enum TicketStatus {
   AI = 'AI',

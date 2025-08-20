@@ -1,5 +1,5 @@
-import { Integration } from 'src/entities/integration.entity';
-import { Ticket } from 'src/entities/ticket.entity';
+import { Integration } from '@entities/integration.entity';
+import { Ticket } from '@entities/ticket.entity';
 import {
   Entity,
   Column,
@@ -10,9 +10,9 @@ import {
   OneToMany,
   OneToOne,
 } from 'typeorm';
-import { Team } from 'src/entities/teams.entity';
-import { User } from 'src/entities/user.entity';
-import { Subscription } from 'src/entities/subscription.entity';
+import { Team } from '@entities/teams.entity';
+import { User } from '@entities/user.entity';
+import { SubscriptionEntity } from '@entities/subscription.entity';
 
 @Entity('companies')
 export class Company {
@@ -61,6 +61,6 @@ export class Company {
   @OneToMany(() => User, (user) => user.company)
   users: User[];
 
-  @OneToOne(() => Subscription, (subscription) => subscription.company)
-  subscription: Subscription;
+  @OneToOne(() => SubscriptionEntity, (subscription) => subscription.company)
+  subscription: SubscriptionEntity;
 }

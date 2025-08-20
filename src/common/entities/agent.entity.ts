@@ -9,10 +9,10 @@ import {
   JoinColumn,
   OneToOne,
 } from 'typeorm';
-import { Ticket } from 'src/entities/ticket.entity';
+import { Ticket } from '@entities/ticket.entity';
 import { InteractionExample } from './interaction-example.entity';
 import { TeamsToRedirect } from './teams-to-redirect.entity';
-import { Workflow } from 'src/entities/workflow.entity';
+import { Workflow } from '@entities/workflow.entity';
 import { AgentsllmKnowledgeBase } from './agents-llm-knowledge-base.entity';
 
 export enum AgentObjective {

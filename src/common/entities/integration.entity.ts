@@ -7,9 +7,9 @@ import {
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
-import { Company } from 'src/entities/company.entity';
-import { WhatsappIntegrationDto } from 'src/integrations/dto/whatsapp-integration.dto';
-import { FreshdeskIntegrationDto } from 'src/integrations/dto/freshdesk-integration.dto';
+import { Company } from '@entities/company.entity';
+import { WhatsappIntegrationDto } from '@modules/integrations/dto/whatsapp-integration.dto';
+import { FreshdeskIntegrationDto } from '@modules/integrations/dto/freshdesk-integration.dto';
 
 export enum IntegrationType {
   WHATSAPP = 'WHATSAPP',

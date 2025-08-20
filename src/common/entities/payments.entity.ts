@@ -6,7 +6,7 @@ import {
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
-import { Subscription } from './subscription.entity';
+import { SubscriptionEntity } from './subscription.entity';
 
 export enum PaymentStatus {
   SUCCEEDED = 'SUCCEEDED',
@@ -35,7 +35,7 @@ export class Payment {
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
-  @ManyToOne(() => Subscription, (subscription) => subscription.id)
+  @ManyToOne(() => SubscriptionEntity, (subscription) => subscription.id)
   @JoinColumn({ name: 'subscription_id' })
-  subscription: Subscription;
+  subscription: SubscriptionEntity;
 }

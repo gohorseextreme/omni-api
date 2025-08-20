@@ -9,9 +9,9 @@ import {
   OneToOne,
 } from 'typeorm';
 import { WorkflowsChannels } from './workflows-channels.entity';
-import { Agent } from 'src/entities/agent.entity';
-import { User } from 'src/entities/user.entity';
-import { Team } from 'src/entities/teams.entity';
+import { Agent } from '@entities/agent.entity';
+import { User } from '@entities/user.entity';
+import { Team } from '@entities/teams.entity';
 
 @Entity('workflows')
 export class Workflow {

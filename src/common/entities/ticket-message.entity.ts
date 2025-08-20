@@ -6,7 +6,7 @@ import {
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
-import { Ticket } from '../tickets/entities/ticket.entity';
+import { Ticket } from '@entities/ticket.entity';
 
 export enum TicketMessageSender {
   AI = 'AI',
