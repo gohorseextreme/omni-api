@@ -31,11 +31,13 @@ import { TeamsToRedirect } from '../../agents/entities/teams-to-redirect.entity'
 import { UsersAreas } from '../../teams/entities/users_areas.entity';
 import { AgentsllmKnowledgeBase } from 'src/agents/entities/agents-llm-knowledge-base.entity';
 import { SubscriptionModule } from 'src/subscription/subscription.module';
+import { JwtModule } from '@nestjs/jwt';
 
 @Module({
   imports: [
     HttpModule,
     SubscriptionModule,
+    JwtModule,
     TypeOrmModule.forFeature([
       Integration,
       Ticket,
