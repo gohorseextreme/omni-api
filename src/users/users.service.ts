@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, Repository } from 'typeorm';
-import { User } from './entities/user.entity';
+import { User } from '../entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import * as bcrypt from 'bcrypt';
 import { FindAllUsersDto } from './dto/find-all-users.dto';
@@ -14,7 +14,7 @@ import { GenericFilterDto } from 'src/utils/dto/generic-filter.dto';
 import { PageService } from 'src/utils/services/page.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { TicketsService } from 'src/tickets/tickets.service';
-import { TicketStatus } from 'src/tickets/entities/ticket.entity';
+import { TicketStatus } from 'src/entities/ticket.entity';
 @Injectable()
 export class UsersService {
   constructor(

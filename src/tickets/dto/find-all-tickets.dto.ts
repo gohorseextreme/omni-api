@@ -1,5 +1,5 @@
 import { IsString, IsOptional } from 'class-validator';
-import { TicketStatus } from '../entities/ticket.entity';
+import { TicketStatus } from '../../entities/ticket.entity';
 
 export class FindAllTicketsDto {
   @IsString()

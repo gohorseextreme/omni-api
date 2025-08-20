@@ -1,8 +1,13 @@
-import { Injectable, NotFoundException, Inject, forwardRef } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InternalServerErrorException } from '@nestjs/common';
 import { ILike, Repository } from 'typeorm';
-import { Customer } from './entities/customer.entity';
+import { Customer } from '../entities/customer.entity';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -241,7 +246,7 @@ export class CustomersService {
       await Promise.all(
         customer.tickets.map(async (ticket) => {
           await this.ticketsService.delete(companyId, ticket.id.toString());
-        })
+        }),
       );
     }
 

@@ -1,5 +1,9 @@
 import { IsString, IsNotEmpty, IsOptional, IsDate } from 'class-validator';
-import { PeriodType, PlanType, SubscriptionStatus } from '../entities/subscription.entity';
+import {
+  PeriodType,
+  PlanType,
+  SubscriptionStatus,
+} from 'src/entities/subscription.entity';
 
 export class CreateSubscriptionDto {
   @IsString()

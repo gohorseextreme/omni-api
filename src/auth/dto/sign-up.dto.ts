@@ -1,4 +1,10 @@
-import { IsString, IsNotEmpty, IsEmail, ValidateNested, IsOptional } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsEmail,
+  ValidateNested,
+  IsOptional,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class AddressDto {
@@ -81,4 +87,4 @@ export class SignUpDto {
   @ValidateNested()
   @Type(() => CompanyDto)
   company: CompanyDto;
-} 
+}

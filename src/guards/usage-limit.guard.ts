@@ -1,6 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Feature } from 'src/subscription/entities/usage-tracking.entity';
+import { Feature } from 'src/entities/usage-tracking.entity';
 import { SubscriptionService } from 'src/subscription/subscription.service';
 import { FEATURE_KEY } from 'src/decorators/feature.decorator';
 

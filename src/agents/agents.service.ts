@@ -5,19 +5,19 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
-import { Agent } from './entities/agent.entity';
+import { Agent } from 'src/entities/agent.entity';
 import { CreateAgentDto, InteractionExampleDto } from './dto/create-agent.dto';
-import { User } from 'src/users/entities/user.entity';
+import { User } from 'src/entities/user.entity';
 import { OpenAIService } from 'src/integrations/openai/openai.service';
 import { TeamsService } from 'src/teams/teams.service';
-import { InteractionExample } from './entities/interaction-example.entity';
-import { TeamsToRedirect } from './entities/teams-to-redirect.entity';
+import { InteractionExample } from 'src/entities/interaction-example.entity';
+import { TeamsToRedirect } from 'src/entities/teams-to-redirect.entity';
 import { FindAllAgentsDto } from './dto/find-all-agents.dto';
 import { UploadFileDto } from './dto/upload-image.dto';
 import { S3Service } from 'src/integrations/aws/s3.service';
-import { AgentsllmKnowledgeBase } from './entities/agents-llm-knowledge-base.entity';
+import { AgentsllmKnowledgeBase } from 'src/entities/agents-llm-knowledge-base.entity';
 import { SubscriptionService } from 'src/subscription/subscription.service';
-import { Feature } from 'src/subscription/entities/usage-tracking.entity';
+import { Feature } from 'src/entities/usage-tracking.entity';
 
 @Injectable()
 export class AgentsService {

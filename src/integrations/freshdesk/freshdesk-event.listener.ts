@@ -7,9 +7,9 @@ import {
   TicketStatusChangedEvent,
   CustomerCreatedEvent,
 } from '../../events/tickets.events';
-import { TicketStatus } from 'src/tickets/entities/ticket.entity';
+import { TicketStatus } from 'src/entities/ticket.entity';
 import { IntegrationsService } from '../integrations.service';
-import { IntegrationType } from '../entities/integration.entity';
+import { IntegrationType } from 'src/entities/integration.entity';
 import { FreshdeskIntegrationDto } from '../dto/freshdesk-integration.dto';
 import { TicketsService } from 'src/tickets/tickets.service';
 

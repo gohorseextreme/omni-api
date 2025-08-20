@@ -1,7 +1,4 @@
-import {
-  TicketPriorityLevel,
-  TicketStatus,
-} from 'src/tickets/entities/ticket.entity';
+import { TicketPriorityLevel, TicketStatus } from 'src/entities/ticket.entity';
 
 export class TicketCreatedEvent {
   constructor(

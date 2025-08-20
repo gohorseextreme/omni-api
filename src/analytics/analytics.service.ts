@@ -1,10 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Injectable, ForbiddenException, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  ForbiddenException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { TicketsService } from 'src/tickets/tickets.service';
 import { TeamsService } from 'src/teams/teams.service';
-import { User, UserRole } from 'src/users/entities/user.entity';
+import { User, UserRole } from 'src/entities/user.entity';
 import { GetAnalyticsDto } from './dto/get-analytics.dto';
-import { TicketStatus } from 'src/tickets/entities/ticket.entity';
+import { TicketStatus } from 'src/entities/ticket.entity';
 import { UsersService } from 'src/users/users.service';
 import * as PDFDocument from 'pdfkit';
 
@@ -109,7 +113,10 @@ export class AnalyticsService {
         areaName,
         quantity,
       })),
-      scoreAverageByMonth: await this.generateLast12MonthsScores(user, getAnalyticsDto.teamId),
+      scoreAverageByMonth: await this.generateLast12MonthsScores(
+        user,
+        getAnalyticsDto.teamId,
+      ),
       rankingUsersByScore,
       tickets,
     };
@@ -179,7 +186,7 @@ export class AnalyticsService {
         // ADMINISTRADOR: pode acessar tudo da empresa
         break;
 
-      case "MANAGER":
+      case 'MANAGER':
         // GESTOR: pode acessar métricas da equipe que gerencia
         if (getAnalyticsDto.teamId) {
           const team = await this.teamsService.findOne(
@@ -217,7 +224,10 @@ export class AnalyticsService {
     }
   }
 
-  private async generateLast12MonthsScores(user: User, teamId: string | undefined) {
+  private async generateLast12MonthsScores(
+    user: User,
+    teamId: string | undefined,
+  ) {
     const monthNames = [
       'Janeiro',
       'Fevereiro',
@@ -249,13 +259,19 @@ export class AnalyticsService {
       teamId,
     } as GetAnalyticsDto;
 
-    const ticketsData = await this.getTicketsBasedOnRole(analyticsDto, user, true);
-    
+    const ticketsData = await this.getTicketsBasedOnRole(
+      analyticsDto,
+      user,
+      true,
+    );
+
     // Verificar se ticketsData foi retornado corretamente
     if (!ticketsData) {
-      throw new InternalServerErrorException('Erro ao buscar tickets para gerar scores');
+      throw new InternalServerErrorException(
+        'Erro ao buscar tickets para gerar scores',
+      );
     }
-    
+
     const tickets = ticketsData.tickets;
 
     // Gerar os últimos 12 meses

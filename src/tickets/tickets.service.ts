@@ -5,12 +5,12 @@ import {
   Ticket,
   TicketPriorityLevel,
   TicketStatus,
-} from './entities/ticket.entity';
+} from '../entities/ticket.entity';
 import {
   TicketMessage,
   TicketMessageSender,
   TicketMessageType,
-} from './entities/ticket-message.entity';
+} from '../entities/ticket-message.entity';
 import { WhatsappWebhookDto } from '../webhook/dto/handle-incoming-message.dto';
 import { CompaniesService } from '../companies/companies.service';
 import { CustomersService } from '../customers/customers.service';
@@ -21,7 +21,7 @@ import { CreateAITicketMessageDto } from './dto/create-ai-ticket-message.dto';
 import { AgentsService } from 'src/agents/agents.service';
 import { ChatGateway } from 'src/gateway/chat.gateway';
 import { ChangeTicketStatusDto } from './dto/change-ticket-status.dto';
-import { User, UserRole } from 'src/users/entities/user.entity';
+import { User, UserRole } from 'src/entities/user.entity';
 import { UsersService } from 'src/users/users.service';
 import { SendMessageDto } from './dto/send-message.dto';
 import { VeraiService } from 'src/verai/verai.service';
@@ -29,18 +29,18 @@ import { TeamsService } from 'src/teams/teams.service';
 import { OpenAIService } from 'src/integrations/openai/openai.service';
 import { OpenAIChatMessage } from 'src/utils/types/openai.types';
 import { GetAnalyticsDto } from 'src/analytics/dto/get-analytics.dto';
-import { Customer } from 'src/customers/entities/customer.entity';
+import { Customer } from 'src/entities/customer.entity';
 import { WorkflowsService } from 'src/workflows/workflows.service';
-import { Workflow } from 'src/workflows/entities/workflow.entity';
+import { Workflow } from 'src/entities/workflow.entity';
 import { TransferTicketDto } from './dto/transfer-ticket.dto';
 import { S3Service } from 'src/integrations/aws/s3.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
 import { FindAllTicketsDto } from './dto/find-all-tickets.dto';
 import { IntegrationsService } from 'src/integrations/integrations.service';
-import { IntegrationType } from 'src/integrations/entities/integration.entity';
+import { IntegrationType } from 'src/entities/integration.entity';
 import { SubscriptionService } from 'src/subscription/subscription.service';
-import { Feature } from 'src/subscription/entities/usage-tracking.entity';
+import { Feature } from 'src/entities/usage-tracking.entity';
 import { UploadFileDto } from 'src/teams/dto/upload-image.dto';
 
 interface MessageData {

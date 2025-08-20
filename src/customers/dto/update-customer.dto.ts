@@ -6,30 +6,30 @@ export class UpdateCustomerDto {
   name: string;
 
   @IsEmail()
-  @IsOptional() 
-  email: string
+  @IsOptional()
+  email: string;
 
   @IsString()
   @IsOptional()
-  street_name: string
+  street_name: string;
 
   @IsString()
   @IsOptional()
-  street_number: string
+  street_number: string;
 
   @IsString()
   @IsOptional()
-  city: string
+  city: string;
 
   @IsString()
   @IsOptional()
-  state: string
+  state: string;
 
   @IsString()
   @IsOptional()
-  phone: string
+  phone: string;
 
   @IsNumber()
   @IsOptional()
-  companyId?: number
+  companyId?: number;
 }

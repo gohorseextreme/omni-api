@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { Integration, IntegrationType } from './entities/integration.entity';
-import { User } from 'src/users/entities/user.entity';
+import { Integration, IntegrationType } from 'src/entities/integration.entity';
+import { User } from 'src/entities/user.entity';
 import { WhatsappIntegrationDto } from './dto/whatsapp-integration.dto';
 import { HttpService } from '@nestjs/axios';
 import { lastValueFrom } from 'rxjs';

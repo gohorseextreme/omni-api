@@ -1,4 +1,4 @@
-import { InteractionExampleDto } from "./dto/create-agent.dto";
+import { InteractionExampleDto } from './dto/create-agent.dto';
 
 export const screeningSystemPrompt = (
   agentName: string,
@@ -50,11 +50,15 @@ As respostas devem ser estruturadas como mensagens concisas com um máximo de 30
 
 # Exemplos de interações
 
-${interactionExamples.map((example) => `
+${interactionExamples
+  .map(
+    (example) => `
 - **Entrada:** ${example.question}
 - **Raciocínio:** ${example.reasoning}
 - **Saída:** ${example.answer}
-`).join('\n')}
+`,
+  )
+  .join('\n')}
 
 # Notas
 

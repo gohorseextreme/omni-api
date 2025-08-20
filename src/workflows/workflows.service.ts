@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Workflow } from './entities/workflow.entity';
-import { WorkflowsChannels } from './entities/workflows-channels.entity';
+import { Workflow } from 'src/entities/workflow.entity';
+import { WorkflowsChannels } from 'src/entities/workflows-channels.entity';
 import { CreateWorkflowDto } from './dto/create-workflow.dto';
 import { UsersService } from 'src/users/users.service';
 import { AgentsService } from 'src/agents/agents.service';

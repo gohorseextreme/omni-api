@@ -6,13 +6,13 @@ import {
 import { UsersService } from '../users/users.service';
 import { CompaniesService } from '../companies/companies.service';
 import { JwtService } from '@nestjs/jwt';
-import { User, UserRole } from 'src/users/entities/user.entity';
+import { User, UserRole } from 'src/entities/user.entity';
 import { SignUpDto } from './dto/sign-up.dto';
 import * as bcrypt from 'bcrypt';
 import { lastValueFrom } from 'rxjs';
 import { HttpService } from '@nestjs/axios';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
-import { ForgotPasswordToken } from './entities/forgot-password-tokens.entity';
+import { ForgotPasswordToken } from '../entities/forgot-password-tokens.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThan, Repository } from 'typeorm';
 import { RecoverPasswordDto } from './dto/recover-password.dto';
@@ -99,8 +99,8 @@ export class AuthService {
         state: signUpDto.address.state,
         phone: signUpDto.phone,
       },
-      groups: ['162467480850138283']
-    })
+      groups: ['162467480850138283'],
+    });
 
     // Generate JWT token
     const payload = {

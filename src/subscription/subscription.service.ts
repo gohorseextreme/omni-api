@@ -12,15 +12,15 @@ import {
   PlanType,
   Subscription,
   SubscriptionStatus,
-} from './entities/subscription.entity';
+} from 'src/entities/subscription.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
-import { Feature, UsageTracking } from './entities/usage-tracking.entity';
+import { Feature, UsageTracking } from 'src/entities/usage-tracking.entity';
 import { CreateUsageTrackingDto } from './dto/create-usage-tracking.dto';
 import { CreateCheckoutSessionDto } from './dto/create-checkout-session.dto';
 import { StripeService } from 'src/integrations/stripe/stripe.service';
 import Stripe from 'stripe';
-import { Payment, PaymentStatus } from './entities/payments.entity';
+import { Payment, PaymentStatus } from 'src/entities/payments.entity';
 import { Cron } from '@nestjs/schedule';
 
 @Injectable()

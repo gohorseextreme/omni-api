@@ -1,5 +1,5 @@
 import { IsOptional, IsNumber, IsEnum, IsBoolean } from 'class-validator';
-import { TicketPriorityLevel } from '../entities/ticket.entity';
+import { TicketPriorityLevel } from '../../entities/ticket.entity';
 
 export class TransferTicketDto {
   @IsNumber()
