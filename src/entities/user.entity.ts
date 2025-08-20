@@ -12,11 +12,11 @@ import {
   JoinColumn,
   OneToOne,
 } from 'typeorm';
-import { Team } from 'src/teams/entities/teams.entity';
+import { Team } from 'src/entities/teams.entity';
 import { Exclude } from 'class-transformer';
-import { Company } from 'src/companies/entities/company.entity';
-import { Workflow } from 'src/workflows/entities/workflow.entity';
-import { Ticket } from 'src/tickets/entities/ticket.entity';
+import { Company } from 'src/entities/company.entity';
+import { Workflow } from 'src/entities/workflow.entity';
+import { Ticket } from 'src/entities/ticket.entity';
 export enum UserRole {
   ADMIN = 'ADMIN',
   MANAGER = 'MANAGER',

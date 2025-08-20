@@ -1,4 +1,4 @@
-import { Company } from 'src/companies/entities/company.entity';
+import { Company } from 'src/entities/company.entity';
 import {
   Entity,
   Column,
@@ -13,9 +13,9 @@ import {
   OneToOne,
   OneToMany,
 } from 'typeorm';
-import { User } from 'src/users/entities/user.entity';
-import { Workflow } from 'src/workflows/entities/workflow.entity';
-import { Ticket } from 'src/tickets/entities/ticket.entity';
+import { User } from 'src/entities/user.entity';
+import { Workflow } from 'src/entities/workflow.entity';
+import { Ticket } from 'src/entities/ticket.entity';
 
 @Entity('areas')
 export class Team {

@@ -18,7 +18,7 @@ import { CreateTeamDto } from './dto/create-team.dto';
 import { AuthGuard } from 'src/guards/auth.guard';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { Roles } from 'src/decorators/roles.decorator';
-import { UserRole } from 'src/users/entities/user.entity';
+import { UserRole } from 'src/entities/user.entity';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { UploadFileDto } from './dto/upload-image.dto';
 import { FindAllTeamsDto } from './dto/find-all-teams.dto';

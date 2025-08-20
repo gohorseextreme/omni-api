@@ -6,8 +6,8 @@ import {
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { TicketMessage } from 'src/tickets/entities/ticket-message.entity';
-import { Ticket } from 'src/tickets/entities/ticket.entity';
+import { TicketMessage } from 'src/entities/ticket-message.entity';
+import { Ticket } from 'src/entities/ticket.entity';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 

@@ -5,7 +5,7 @@ import {
   IsNumber,
   IsEnum,
 } from 'class-validator';
-import { TicketPriorityLevel, TicketStatus } from '../entities/ticket.entity';
+import { TicketPriorityLevel, TicketStatus } from '../../entities/ticket.entity';
 
 export class ChangeTicketStatusDto {
   @IsString()

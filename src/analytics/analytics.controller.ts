@@ -1,7 +1,14 @@
-import { Controller, Get, Query, UseGuards, Request, Res } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Query,
+  UseGuards,
+  Request,
+  Res,
+} from '@nestjs/common';
 import { AnalyticsService } from './analytics.service';
 import { AuthGuard } from 'src/guards/auth.guard';
-import { User } from 'src/users/entities/user.entity';
+import { User } from 'src/entities/user.entity';
 import { GetAnalyticsDto } from './dto/get-analytics.dto';
 import { Response } from 'express';
 
@@ -35,7 +42,7 @@ export class AnalyticsController {
 
     // Configurar headers para download do PDF
     const filename = `relatorio-analytics-${new Date().toISOString().split('T')[0]}.pdf`;
-    
+
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,

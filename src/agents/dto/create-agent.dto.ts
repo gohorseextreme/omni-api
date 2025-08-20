@@ -7,7 +7,11 @@ import {
   IsOptional,
   ValidateNested,
 } from 'class-validator';
-import { AgentObjective, AgentSegment, AgentTone } from '../entities/agent.entity';
+import {
+  AgentObjective,
+  AgentSegment,
+  AgentTone,
+} from '../../entities/agent.entity';
 
 export class InteractionExampleDto {
   @IsString()

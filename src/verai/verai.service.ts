@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Injectable } from '@nestjs/common';
 import { ChatWithVerAiDto } from './dto/chat-with-verai.dto';
-import { User } from 'src/users/entities/user.entity';
+import { User } from 'src/entities/user.entity';
 import { ChatOpenAI } from '@langchain/openai';
 import { Annotation, MessagesAnnotation } from '@langchain/langgraph';
 import { NodeInterrupt } from '@langchain/langgraph';

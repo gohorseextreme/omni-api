@@ -1,10 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
-import { Team } from './entities/teams.entity';
+import { Team } from 'src/entities/teams.entity';
 import { CreateTeamDto } from './dto/create-team.dto';
-import { User } from 'src/users/entities/user.entity';
-import { UsersAreas } from './entities/users_areas.entity';
+import { User } from 'src/entities/user.entity';
+import { UsersAreas } from 'src/entities/users_areas.entity';
 import { In } from 'typeorm';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { S3Service } from 'src/integrations/aws/s3.service';

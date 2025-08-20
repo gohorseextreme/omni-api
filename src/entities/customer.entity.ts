@@ -7,7 +7,7 @@ import {
   DeleteDateColumn,
   OneToMany,
 } from 'typeorm';
-import { Ticket } from 'src/tickets/entities/ticket.entity';
+import { Ticket } from 'src/entities/ticket.entity';
 
 @Entity('customers')
 export class Customer {

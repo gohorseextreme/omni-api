@@ -10,7 +10,7 @@ import {
 } from 'src/utils/types/openai.types';
 import { CreateAgentDto } from 'src/agents/dto/create-agent.dto';
 import { screeningSystemPrompt } from 'src/agents/prompts';
-import { Team } from 'src/teams/entities/teams.entity';
+import { Team } from 'src/entities/teams.entity';
 import * as FormData from 'form-data';
 import { UploadFileDto } from 'src/agents/dto/upload-image.dto';
 

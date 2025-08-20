@@ -1,4 +1,4 @@
-import { Company } from 'src/companies/entities/company.entity';
+import { Company } from 'src/entities/company.entity';
 import {
   Entity,
   PrimaryGeneratedColumn,

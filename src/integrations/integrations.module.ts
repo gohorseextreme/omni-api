@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IntegrationsController } from './integrations.controller';
 import { IntegrationsService } from './integrations.service';
-import { Integration } from './entities/integration.entity';
+import { Integration } from 'src/entities/integration.entity';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { HttpModule } from '@nestjs/axios';
@@ -18,7 +18,7 @@ import { SubscriptionModule } from 'src/subscription/subscription.module';
     ConfigModule,
     HttpModule,
     FreshdeskModule,
-    SubscriptionModule
+    SubscriptionModule,
   ],
   controllers: [IntegrationsController],
   providers: [IntegrationsService, OpenAIService, S3Service],
