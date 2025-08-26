@@ -12,7 +12,7 @@ import { TicketsService } from '../tickets/tickets.service';
 import { StripeService } from '@modules/integrations/stripe/stripe.service';
 import { SubscriptionService } from '@modules/subscription/subscription.service';
 import Stripe from 'stripe';
-
+import { ClientFlowDispatcher } from '@modules/clients/clients.service';
 @Controller('webhook')
 export class WebhookController {
   private readonly logger = new Logger(WebhookController.name);
@@ -26,6 +26,7 @@ export class WebhookController {
     private readonly ticketsService: TicketsService,
     private readonly stripeService: StripeService,
     private readonly subscriptionService: SubscriptionService,
+    private readonly dispatcher: ClientFlowDispatcher,
   ) {}
 
   // WhatsApp webhook verification
@@ -56,6 +57,19 @@ export class WebhookController {
   ) {
     console.log('body', JSON.stringify(body, null, 2));
     return await this.ticketsService.handleIncomingMessage(body);
+  }
+
+  @Post('whatsapp-api')
+  async handleIncomingMessageWhatsappApi(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    @Body() body: any,
+  ) {
+    if (body.event === 'messages.upsert') {
+      console.log('body', JSON.stringify(body, null, 2));
+      return await this.dispatcher.dispatchWebhook(body);
+    }
+
+    return { ok: true };
   }
 
   @Post('stripe')

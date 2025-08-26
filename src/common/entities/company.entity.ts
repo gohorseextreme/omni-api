@@ -13,6 +13,7 @@ import {
 import { Team } from '@entities/teams.entity';
 import { User } from '@entities/user.entity';
 import { SubscriptionEntity } from '@entities/subscription.entity';
+import { Instance } from './instances.entity';
 
 @Entity('companies')
 export class Company {
@@ -57,6 +58,9 @@ export class Company {
 
   @OneToMany(() => Team, (team) => team.company)
   teams: Team[];
+
+  @OneToMany(() => Instance, (instance) => instance.company)
+  instances: Instance[];
 
   @OneToMany(() => User, (user) => user.company)
   users: User[];

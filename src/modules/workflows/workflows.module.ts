@@ -11,6 +11,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { IntegrationsService } from '@modules/integrations/integrations.service';
 import { Integration } from '@entities/integration.entity';
 import { HttpModule } from '@nestjs/axios';
+import { IntegrationsModule } from '@modules/integrations/integrations.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { HttpModule } from '@nestjs/axios';
     TeamsModule,
     JwtModule,
     HttpModule,
+    IntegrationsModule
   ],
   providers: [WorkflowsService, IntegrationsService],
   controllers: [WorkflowsController],

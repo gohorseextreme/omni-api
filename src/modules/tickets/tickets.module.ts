@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
-import { TicketsService } from '@modules/tickets/tickets.service';
+import { TicketsService } from './tickets.service';
 import { TicketsController } from '@modules/tickets/tickets.controller';
 import { Ticket } from '@entities/ticket.entity';
 import { TicketMessage } from '@entities/ticket-message.entity';
@@ -23,6 +23,7 @@ import { IntegrationsService } from '@modules/integrations/integrations.service'
 import { Integration } from '@entities/integration.entity';
 import { S3Service } from '@config/s3.service';
 import { PageService } from '@utils/services/page.service';
+import { IntegrationsModule } from '@modules/integrations/integrations.module';
 
 @Module({
   imports: [
@@ -35,7 +36,8 @@ import { PageService } from '@utils/services/page.service';
     UsersModule,
     TeamsModule,
     WorkflowsModule,
-    SubscriptionModule
+    SubscriptionModule,
+    IntegrationsModule
   ],
   controllers: [TicketsController],
   providers: [

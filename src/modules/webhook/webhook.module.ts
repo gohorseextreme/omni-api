@@ -20,6 +20,8 @@ import { OpenAIService } from '@modules/integrations/openai/openai.service';
 import { IntegrationsService } from '@modules/integrations/integrations.service';
 import { Integration } from '@entities/integration.entity';
 import { S3Service } from '@config/s3.service';
+import { IntegrationsModule } from '@modules/integrations/integrations.module';
+import { ClientsModule } from '@modules/clients/clients.module';
 
 @Module({
   imports: [
@@ -34,6 +36,8 @@ import { S3Service } from '@config/s3.service';
     WorkflowsModule,
     SubscriptionModule,
     StripeModule,
+    IntegrationsModule,
+    ClientsModule
   ],
   controllers: [WebhookController],
   providers: [

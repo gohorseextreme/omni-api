@@ -1,4 +1,5 @@
-import { IsString, IsOptional, IsNumber } from 'class-validator';
+import { IsString, IsOptional, IsNumber, IsEnum } from 'class-validator';
+import { TicketStatus } from '@entities/ticket.entity';
 
 export class UpdateTicketDto {
   @IsString()
@@ -16,4 +17,11 @@ export class UpdateTicketDto {
   @IsNumber()
   @IsOptional()
   freshdeskTicketId: number;
+
+  @IsEnum(TicketStatus)
+  @IsOptional()
+  status?: TicketStatus;
+
+  @IsOptional()
+  closedAt?: Date;
 }

@@ -1,9 +1,24 @@
 {
-  "moduleFileExtensions": ["js", "json", "ts"],
-  "rootDir": ".",
+  "preset": "ts-jest",
   "testEnvironment": "node",
-  "testRegex": ".e2e-spec.ts$",
+  "roots": ["<rootDir>/src", "<rootDir>/test"],
+  "testMatch": ["**/?(*.)+(e2e-spec).ts"],
   "transform": {
-    "^.+\\.(t|j)s$": "ts-jest"
-  }
+    "^.+\\.ts$": "ts-jest"
+  },
+  "moduleFileExtensions": ["ts", "js", "json"],
+  "moduleNameMapping": {
+    "^@entities/(.*)$": "<rootDir>/src/common/entities/$1",
+    "^@constants/(.*)$": "<rootDir>/src/common/constants/$1",
+    "^@decorators/(.*)$": "<rootDir>/src/common/decorators/$1",
+    "^@modules/(.*)$": "<rootDir>/src/modules/$1",
+    "^@utils/(.*)$": "<rootDir>/src/utils/$1",
+    "^@config/(.*)$": "<rootDir>/src/config/$1",
+    "^@gateway/(.*)$": "<rootDir>/src/gateway/$1",
+    "^@guards/(.*)$": "<rootDir>/src/guards/$1"
+  },
+  "setupFilesAfterEnv": ["<rootDir>/test/setup.ts"],
+  "testTimeout": 60000,
+  "verbose": true,
+  "forceExit": true
 }

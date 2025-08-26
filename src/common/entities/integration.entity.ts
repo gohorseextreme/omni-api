@@ -10,9 +10,11 @@ import {
 import { Company } from '@entities/company.entity';
 import { WhatsappIntegrationDto } from '@modules/integrations/dto/whatsapp-integration.dto';
 import { FreshdeskIntegrationDto } from '@modules/integrations/dto/freshdesk-integration.dto';
+import { CreateInstanceResponse } from '@utils/types/whatsapp-api.types';
 
 export enum IntegrationType {
   WHATSAPP = 'WHATSAPP',
+  WHATSAPP_API = 'WHATSAPP_API',
   FRESHDESK = 'FRESHDESK',
 }
 
@@ -30,12 +32,19 @@ export class Integration {
   @Column({
     type: 'json',
     transformer: {
-      to: (value: WhatsappIntegrationDto | FreshdeskIntegrationDto) =>
-        JSON.stringify(value),
+      to: (
+        value:
+          | WhatsappIntegrationDto
+          | FreshdeskIntegrationDto
+          | CreateInstanceResponse,
+      ) => JSON.stringify(value),
       from: (value: string) => value,
     },
   })
-  config: WhatsappIntegrationDto | FreshdeskIntegrationDto;
+  config:
+    | WhatsappIntegrationDto
+    | FreshdeskIntegrationDto
+    | CreateInstanceResponse;
 
   @Column()
   active: boolean;

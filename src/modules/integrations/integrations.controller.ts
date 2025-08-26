@@ -15,6 +15,7 @@ import { FeatureFlag } from '@common/decorators/feature-flag.decorator';
 import { Feature } from '@entities/usage-tracking.entity';
 import { SubscriptionGuard } from '@guards/subscription.guard';
 import { UsageLimitGuard } from '@guards/usage-limit.guard';
+import { CreateInstanceDto } from './dto/whatsapp-api-integration.dto';
 
 @UseGuards(AuthGuard)
 @Controller('integrations')
@@ -28,6 +29,19 @@ export class IntegrationsController {
     return await this.integrationsService.whatsappIntegration(
       req.user,
       body.code,
+    );
+  }
+
+  @FeatureFlag(Feature.INTEGRATIONS)
+  @UseGuards(SubscriptionGuard, UsageLimitGuard)
+  @Post('whatsapp-api')
+  async whatsappApiIntegration(
+    @Request() req,
+    @Body() createInstanceDto: CreateInstanceDto,
+  ) {
+    return await this.integrationsService.whatsappApiIntegration(
+      req.user,
+      createInstanceDto,
     );
   }
 

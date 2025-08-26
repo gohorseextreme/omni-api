@@ -369,6 +369,60 @@ export class TicketsService {
   }
 
   /**
+   * Busca ticket aberto (AI/IN_PROGRESS) por telefone
+   */
+  async findOpenTicketByPhone(companyId: number, customerPhone: string): Promise<Ticket | null> {
+    const customer = await this.customersService.findOneByPhone(customerPhone, companyId);
+    if (!customer) return null;
+    return await this.ticketRepository.findOne({
+      where: {
+        customerId: customer.id,
+        companyId,
+        status: In([TicketStatus.AI, TicketStatus.IN_PROGRESS]),
+      },
+      relations: ['customer'],
+      order: { updatedAt: 'DESC' },
+    });
+  }
+
+  /**
+   * Reabre o ticket fechado mais recente do cliente por telefone
+   * Insere um marcador de reabertura nas mensagens para separar ciclos
+   */
+  async reopenLastClosedTicketByPhone(companyId: number, customerPhone: string): Promise<Ticket | null> {
+    const customer = await this.customersService.findOneByPhone(customerPhone, companyId);
+    if (!customer) return null;
+
+    const lastClosed = await this.ticketRepository.findOne({
+      where: {
+        customerId: customer.id,
+        companyId,
+        status: TicketStatus.CLOSED,
+      },
+      order: { closedAt: 'DESC' },
+      relations: ['customer'],
+    });
+
+    if (!lastClosed) return null;
+
+    lastClosed.status = TicketStatus.AI;
+    lastClosed.closedAt = null as unknown as Date; // limpar fechamento
+    lastClosed.lastMessageAt = new Date();
+    const reopened = await this.ticketRepository.save(lastClosed);
+
+    await this.createNewMessage(
+      'OMNIFY',
+      reopened.id,
+      'TICKET_REOPEN_MARKER',
+      TicketMessageSender.OMNIFY,
+      TicketMessageType.TEXT,
+      companyId,
+    );
+
+    return reopened;
+  }
+
+  /**
    * Altera o status de um ticket
    * @param changeTicketStatusDto Dados da alteração do status
    * @param currentUser Usuário atual
@@ -904,6 +958,106 @@ export class TicketsService {
   }
 
   /**
+   * Encontra ou cria um ticket aberto (AI ou IN_PROGRESS) para um cliente pelo telefone
+   * Útil para integrações que já possuem o companyId/phone sem o payload do WhatsApp Business
+   */
+  async findOrCreateOpenTicketByPhone(
+    companyId: number,
+    customerPhone: string,
+    customerName: string,
+    channel: string = 'WHATSAPP_API',
+  ): Promise<Ticket> {
+    // Garante existência do cliente
+    let customer = await this.customersService.findOneByPhone(
+      customerPhone,
+      companyId,
+    );
+    if (!customer) {
+      customer = await this.customersService.create({
+        phone: customerPhone,
+        name: customerName,
+        companyId,
+      } as CreateCustomerDto);
+    }
+
+    // Procura ticket aberto
+    let ticket = await this.ticketRepository.findOne({
+      where: {
+        customerId: customer.id,
+        companyId,
+        status: In([TicketStatus.AI, TicketStatus.IN_PROGRESS]),
+      },
+      relations: ['customer'],
+    });
+
+    // Cria novo se não existir
+    if (!ticket) {
+      ticket = this.ticketRepository.create({
+        status: TicketStatus.AI,
+        customerId: customer.id,
+        companyId,
+        channel,
+        score: 0,
+        lastMessageAt: new Date(),
+      });
+      await this.ticketRepository.save(ticket);
+      this.chatGateway.emitNewTicket({ ...ticket, customer });
+      this.eventEmitter.emit('ticket.created', {
+        ticketId: ticket.id,
+        companyId: ticket.companyId,
+        customerId: ticket.customerId,
+        customerName: customer.name,
+        customerPhone: customer.phone,
+        initialMessages: [],
+      });
+    }
+
+    return ticket;
+  }
+
+  /**
+   * Adiciona mensagem de cliente (texto) a um ticket existente
+   */
+  async addCustomerTextMessage(
+    companyId: number,
+    ticketId: number,
+    content: string,
+    customerPhone: string,
+    customerName?: string,
+  ): Promise<TicketMessage> {
+    return await this.createNewMessage(
+      customerPhone,
+      ticketId,
+      content,
+      TicketMessageSender.CUSTOMER,
+      TicketMessageType.TEXT,
+      companyId,
+      customerName,
+    );
+  }
+
+  /**
+   * Adiciona mensagem de IA (texto) a um ticket existente (não envia WhatsApp)
+   */
+  async addAITextMessage(
+    companyId: number,
+    ticketId: number,
+    content: string,
+    senderName?: string,
+    senderIdentifier: string = 'OMNIFY',
+  ): Promise<TicketMessage> {
+    return await this.createNewMessage(
+      senderIdentifier,
+      ticketId,
+      content,
+      TicketMessageSender.AI,
+      TicketMessageType.TEXT,
+      companyId,
+      senderName,
+    );
+  }
+
+  /**
    * Faz download de uma mídia a partir de uma URL temporária
    * @param mediaUrl URL temporária da mídia
    * @returns Buffer da mídia
@@ -1156,21 +1310,21 @@ export class TicketsService {
 
     await this.sendMessageToWhatsapp(ticket, messageContent, ticket.agent.name);
 
-    const updatedTicket = {
-      ...ticket,
-      status: TicketStatus.IN_PROGRESS,
-      areaId: team.id,
-      agentId: () => 'NULL',
-      priorityLevel: args.priority_level,
-    };
+    // const updatedTicket = {
+    //   ...ticket,
+    //   status: TicketStatus.IN_PROGRESS,
+    //   areaId: team.id,
+    //   agentId: () => 'NULL',
+    //   priorityLevel: args.priority_level,
+    // };
 
-    let updateQuery = this.ticketRepository
-      .createQueryBuilder()
-      .update(Ticket)
-      .where('id = :ticketId', { ticketId: ticket.id });
+    // let updateQuery = this.ticketRepository
+    //   .createQueryBuilder()
+    //   .update(Ticket)
+    //   .where('id = :ticketId', { ticketId: ticket.id });
 
-    updateQuery = updateQuery.set(updatedTicket);
-    updateQuery.execute();
+    // updateQuery = updateQuery.set(updatedTicket);
+    // updateQuery.execute();
   }
 
   /**
@@ -1226,9 +1380,13 @@ export class TicketsService {
     if (!buffer) return;
     this.messageBuffers.delete(bufferKey);
 
-    let ticket: Ticket | null = await this.ticketRepository.findOneBy({
-      customerId: buffer.customerId,
-      status: In([TicketStatus.AI, TicketStatus.IN_PROGRESS]),
+    let ticket: Ticket | null = await this.ticketRepository.findOne({
+      where: {
+        customerId: buffer.customerId,
+        companyId: buffer.companyId,
+        status: In([TicketStatus.AI, TicketStatus.IN_PROGRESS]),
+      },
+      relations: ['customer'],
     });
 
     let newTicket = false;

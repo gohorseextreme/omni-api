@@ -1,10 +1,8 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { IntegrationWhatsappService } from './whatsapp.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([])],
-  providers: [],
-  controllers: [],
-  exports: [],
+  providers: [IntegrationWhatsappService],
+  exports: [IntegrationWhatsappService],
 })
-export class WhatsappModule {}
+export class IntegrationWhatsappModule {}

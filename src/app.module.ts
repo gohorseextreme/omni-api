@@ -16,7 +16,10 @@ import { WorkflowsModule } from './modules/workflows/workflows.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { SubscriptionModule } from '@modules/subscription/subscription.module';
 import { ScheduleModule } from '@nestjs/schedule';
-import { WhatsappModule } from './modules/integrations/whatsapp/whatsapp.module';
+import { IntegrationWhatsappModule } from './modules/integrations/whatsapp/whatsapp.module';
+import { ClientsModule } from '@modules/clients/clients.module';
+import { IntegrationsModule } from '@modules/integrations/integrations.module';
+import { GoogleCalendarModule } from '@modules/integrations/google-calendar/google-calendar.module';
 
 @Module({
   imports: [
@@ -47,7 +50,10 @@ import { WhatsappModule } from './modules/integrations/whatsapp/whatsapp.module'
     AnalyticsModule,
     WorkflowsModule,
     SubscriptionModule,
-    WhatsappModule
+    IntegrationWhatsappModule,
+    ClientsModule,
+    IntegrationsModule,
+    GoogleCalendarModule
   ],
   controllers: [AppController],
   providers: [AppService],

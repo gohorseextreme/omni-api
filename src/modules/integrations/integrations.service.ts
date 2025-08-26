@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Integration, IntegrationType } from '@entities/integration.entity';
@@ -7,6 +11,8 @@ import { WhatsappIntegrationDto } from './dto/whatsapp-integration.dto';
 import { HttpService } from '@nestjs/axios';
 import { lastValueFrom } from 'rxjs';
 import { FreshdeskIntegrationDto } from './dto/freshdesk-integration.dto';
+import { CreateInstanceDto } from './dto/whatsapp-api-integration.dto';
+import { IntegrationWhatsappService } from './whatsapp/whatsapp.service';
 
 @Injectable()
 export class IntegrationsService {
@@ -14,6 +20,7 @@ export class IntegrationsService {
     @InjectRepository(Integration)
     private readonly integrationRepository: Repository<Integration>,
     private readonly httpService: HttpService,
+    private readonly integrationWhatsappService: IntegrationWhatsappService,
   ) {}
 
   /**
@@ -152,6 +159,35 @@ export class IntegrationsService {
     }
 
     return integration;
+  }
+
+  /**
+   * Criar instância para integrar com Whatsapp API
+   * @param currentUser - Usuário logado
+   * @param createInstanceDto - Dados para criação da instância
+   * @returns Integração criada
+   */
+  async whatsappApiIntegration(
+    currentUser: User,
+    createInstanceDto: CreateInstanceDto,
+  ): Promise<Integration | InternalServerErrorException> {
+    const wppApiResponse =
+      await this.integrationWhatsappService.createInstance(createInstanceDto);
+
+    const integrationCreated = this.integrationRepository.create({
+      type: IntegrationType.WHATSAPP_API,
+      companyId: currentUser.companyId,
+      config: wppApiResponse,
+      active: true,
+    });
+
+    try {
+      return await this.integrationRepository.save(integrationCreated);
+    } catch (error) {
+      throw new InternalServerErrorException(
+        `Error creating instance: ${error}`,
+      );
+    }
   }
 
   /**
