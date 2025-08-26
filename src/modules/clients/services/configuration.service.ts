@@ -1,10 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { readFileSync } from 'fs';
+import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import {
   ManifestConfig,
   ClientConfig,
-  BusinessType,
   Service,
   ServiceKey,
   GoogleCalendarIntegration
@@ -20,19 +19,40 @@ export class ConfigurationService {
   }
 
   /**
-   * Carrega o manifest.json do sistema de arquivos
+   * Carrega o manifest.json com abordagem híbrida (desenvolvimento + produção)
    */
   private loadManifest(): void {
-    try {
-      const manifestPath = join(process.cwd(), 'src', 'modules', 'clients', 'manifest.json');
-      const manifestContent = readFileSync(manifestPath, 'utf-8');
-      this.manifest = JSON.parse(manifestContent);
-      this.logger.log(`✅ Manifest carregado com sucesso. Versão: ${this.manifest.version}`);
-      this.logger.log(`📋 Clientes configurados: ${Object.keys(this.manifest.clients).join(', ')}`);
-    } catch (error) {
-      this.logger.error(`❌ Erro ao carregar manifest.json: ${error.message}`);
-      throw new Error('Falha ao carregar configurações do sistema');
+    const possiblePaths = [
+      // Desenvolvimento: src/modules/clients/manifest.json
+      join(process.cwd(), 'src', 'modules', 'clients', 'manifest.json'),
+      // Produção: dist/src/modules/clients/manifest.json
+      join(process.cwd(), 'dist', 'src', 'modules', 'clients', 'manifest.json'),
+      // Fallback: apenas manifest.json na raiz do projeto
+      join(process.cwd(), 'manifest.json'),
+      // Fallback adicional: tentar encontrar no diretório atual
+      join(__dirname, '..', '..', 'manifest.json')
+    ];
+
+    for (const manifestPath of possiblePaths) {
+      if (existsSync(manifestPath)) {
+        try {
+          const manifestContent = readFileSync(manifestPath, 'utf-8');
+          this.manifest = JSON.parse(manifestContent);
+          this.logger.log(`✅ Manifest carregado com sucesso de: ${manifestPath}`);
+          this.logger.log(`📋 Versão: ${this.manifest.version}`);
+          this.logger.log(`📋 Clientes configurados: ${Object.keys(this.manifest.clients).join(', ')}`);
+          return;
+        } catch (error) {
+          this.logger.warn(`❌ Erro ao carregar manifest de ${manifestPath}: ${error.message}`);
+          continue;
+        }
+      }
     }
+
+    // Se nenhum caminho funcionou, lançar erro
+    this.logger.error('❌ Nenhum caminho válido encontrado para o manifest.json');
+    this.logger.error(`📂 Caminhos tentados: ${possiblePaths.join(', ')}`);
+    throw new Error('Falha ao carregar configurações do sistema - manifest.json não encontrado');
   }
 
   /**

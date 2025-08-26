@@ -6,7 +6,9 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "build": "nest build",
+    "build": "nest build && npm run copy-manifest",
+    "copy-manifest": "mkdir -p dist/src/modules/clients && cp src/modules/clients/manifest.json dist/src/modules/clients/",
+    "test-manifest": "cd dist && node -e \"const { ConfigurationService } = require('./modules/clients/services/configuration.service'); const config = new ConfigurationService(); console.log('Manifest loaded successfully:', config.getAllClients());\"",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
