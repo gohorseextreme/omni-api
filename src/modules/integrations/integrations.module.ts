@@ -6,6 +6,7 @@ import { OpenAISDKService } from './openai/openai-sdk.service';
 import { IntegrationWhatsappService } from './whatsapp/whatsapp.service';
 import { IntegrationWhatsappModule } from './whatsapp/whatsapp.module';
 import { GoogleCalendarService } from './google-calendar/google-calendar.service';
+import { DeepSeekService } from './deepseek/deepseek.service';
 
 @Module({
   imports: [
@@ -18,10 +19,12 @@ import { GoogleCalendarService } from './google-calendar/google-calendar.service
     OpenAISDKService,
     IntegrationWhatsappService,
     GoogleCalendarService,
+    DeepSeekService,
   ],
   exports: [
     OpenAIService,
     OpenAISDKService,
+    DeepSeekService,
     IntegrationWhatsappService,
     GoogleCalendarService,
   ],

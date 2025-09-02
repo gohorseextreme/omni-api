@@ -24,6 +24,14 @@ import { UploadFileDto } from './dto/upload-image.dto';
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
+  @Get('find-by-phone')
+  findCustomerByPhone(
+    @Query('phone') phone: string,
+    @Query('companyId') companyId: string,
+  ) {
+    return this.customersService.findOneByPhone(phone, Number(companyId));
+  }
+
   @UseGuards(AuthGuard)
   @Get()
   async findAll(

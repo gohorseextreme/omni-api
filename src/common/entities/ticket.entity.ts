@@ -29,6 +29,54 @@ export enum TicketPriorityLevel {
   CRITICAL = 'CRITICAL',
 }
 
+export enum TicketChannel {
+  WHATSAPP_API = 'WHATSAPP_API',
+}
+
+export enum ConversationStage {
+  INITIAL_CONTACT = 'initial_contact', // Primeiro contato
+  GREETING = 'greeting', // Saudação em andamento
+  INFORMATION_GATHERING = 'info_gathering', // Coletando informações
+  SERVICE_DISCOVERY = 'service_discovery', // Descobrindo serviços
+  SERVICE_SELECTION = 'service_selection', // Seleção de serviço
+  SCHEDULING = 'scheduling', // Agendamento
+  DATE_TIME_SELECTION = 'date_time_selection', // Seleção de data/hora
+  CONFIRMATION = 'confirmation', // Confirmação
+  PAYMENT_INFO = 'payment_info', // Informações de pagamento
+  COMPLETED = 'completed', // Atendimento concluído
+  FEEDBACK = 'feedback', // Feedback do cliente
+  FOLLOW_UP = 'follow_up', // Acompanhamento
+}
+
+export interface ConversationState {
+  currentStage: ConversationStage;
+  collectedInfo: {
+    service?: string;
+    date?: string;
+    time?: string;
+    price?: number;
+    paymentMethod?: string;
+    observations?: string;
+    customerPreferences?: Record<string, unknown>;
+  };
+  metadata: {
+    startTime: number;
+    lastActivity: number;
+    messageCount: number;
+    stageTransitions: Array<{
+      from: ConversationStage;
+      to: ConversationStage;
+      timestamp: number;
+      reason: string;
+    }>;
+  };
+  context?: {
+    intent: string;
+    confidence: number;
+    previousIntents: string[];
+  };
+}
+
 @Entity('tickets')
 export class Ticket {
   @PrimaryGeneratedColumn()
@@ -38,7 +86,7 @@ export class Ticket {
   status: TicketStatus;
 
   @Column()
-  channel: string;
+  channel: TicketChannel;
 
   @Column()
   score: number;
@@ -54,7 +102,7 @@ export class Ticket {
     type: 'json',
     nullable: true,
   })
-  state: string;
+  state: ConversationState;
 
   @Column({ nullable: true, name: 'priority_level' })
   priorityLevel: TicketPriorityLevel;

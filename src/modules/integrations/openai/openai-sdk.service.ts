@@ -13,6 +13,10 @@ export interface ChatRequest {
   model?: string;
   temperature?: number;
   maxTokens?: number;
+  tools?: {
+    type: 'file_search';
+    vector_store_ids: string[];
+  }[];
 }
 
 export interface TextRequest {
@@ -56,13 +60,11 @@ export class OpenAISDKService {
    */
   async generateChat(request: ChatRequest): Promise<string> {
     try {
-      this.logger.log(`Gerando resposta de chat com ${request.messages.length} mensagens`);
-
       const completion = await this.openai.chat.completions.create({
         model: request.model || 'gpt-4o-mini',
         messages: request.messages,
-        temperature: request.temperature || 0.7,
-        max_tokens: request.maxTokens,
+        temperature: request.temperature || undefined,
+        max_tokens: request.maxTokens || undefined,
         stream: false,
       });
 
@@ -75,7 +77,10 @@ export class OpenAISDKService {
       this.logger.log('Resposta de chat gerada com sucesso');
       return response;
     } catch (error) {
-      this.logger.error(`Erro ao gerar resposta de chat: ${error.message}`, error.stack);
+      this.logger.error(
+        `Erro ao gerar resposta de chat: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -87,7 +92,9 @@ export class OpenAISDKService {
    */
   async generateText(request: TextRequest): Promise<string> {
     try {
-      this.logger.log(`Gerando texto simples com prompt: ${request.prompt.substring(0, 100)}...`);
+      this.logger.log(
+        `Gerando texto simples com prompt: ${request.prompt.substring(0, 100)}...`,
+      );
 
       const messages: ChatMessage[] = [
         {
@@ -115,7 +122,9 @@ export class OpenAISDKService {
    */
   async generateImage(request: ImageRequest): Promise<string> {
     try {
-      this.logger.log(`Gerando imagem com prompt: ${request.prompt.substring(0, 100)}...`);
+      this.logger.log(
+        `Gerando imagem com prompt: ${request.prompt.substring(0, 100)}...`,
+      );
 
       const image = await this.openai.images.generate({
         model: request.model || 'dall-e-3',
@@ -164,7 +173,10 @@ export class OpenAISDKService {
       this.logger.log('Áudio transcrito com sucesso');
       return transcription.text;
     } catch (error) {
-      this.logger.error(`Erro ao transcrever áudio: ${error.message}`, error.stack);
+      this.logger.error(
+        `Erro ao transcrever áudio: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -175,7 +187,10 @@ export class OpenAISDKService {
    * @param systemMessage - Mensagem opcional do sistema
    * @returns A resposta do assistente
    */
-  async simpleChat(userMessage: string, systemMessage?: string): Promise<string> {
+  async simpleChat(
+    userMessage: string,
+    systemMessage?: string,
+  ): Promise<string> {
     const messages: ChatMessage[] = [];
 
     if (systemMessage) {
@@ -219,5 +234,23 @@ export class OpenAISDKService {
    */
   async simpleAudio(audioBuffer: Buffer, fileName: string): Promise<string> {
     return await this.transcribeAudio({ audioBuffer, fileName });
+  }
+
+  /**
+   * Buscar os documentos relevantes para a conversa
+   * @param input - A mensagem de entrada
+   * @returns Os documentos relevantes
+   */
+  async retrieveDocs(input: string): Promise<string[]> {
+    const response = await this.openai.vectorStores.search(
+      'vs_68b1d84dac708191af23f141b85571f5',
+      {
+        query: input,
+      },
+    );
+
+    return response.data
+      .map((doc) => doc.content.map((content) => content.text))
+      .flat();
   }
 }

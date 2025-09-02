@@ -371,8 +371,14 @@ export class TicketsService {
   /**
    * Busca ticket aberto (AI/IN_PROGRESS) por telefone
    */
-  async findOpenTicketByPhone(companyId: number, customerPhone: string): Promise<Ticket | null> {
-    const customer = await this.customersService.findOneByPhone(customerPhone, companyId);
+  async findOpenTicketByPhone(
+    companyId: number,
+    customerPhone: string,
+  ): Promise<Ticket | null> {
+    const customer = await this.customersService.findOneByPhone(
+      customerPhone,
+      companyId,
+    );
     if (!customer) return null;
     return await this.ticketRepository.findOne({
       where: {
@@ -380,46 +386,9 @@ export class TicketsService {
         companyId,
         status: In([TicketStatus.AI, TicketStatus.IN_PROGRESS]),
       },
-      relations: ['customer'],
+      relations: ['customer', 'ticketMessages'],
       order: { updatedAt: 'DESC' },
     });
-  }
-
-  /**
-   * Reabre o ticket fechado mais recente do cliente por telefone
-   * Insere um marcador de reabertura nas mensagens para separar ciclos
-   */
-  async reopenLastClosedTicketByPhone(companyId: number, customerPhone: string): Promise<Ticket | null> {
-    const customer = await this.customersService.findOneByPhone(customerPhone, companyId);
-    if (!customer) return null;
-
-    const lastClosed = await this.ticketRepository.findOne({
-      where: {
-        customerId: customer.id,
-        companyId,
-        status: TicketStatus.CLOSED,
-      },
-      order: { closedAt: 'DESC' },
-      relations: ['customer'],
-    });
-
-    if (!lastClosed) return null;
-
-    lastClosed.status = TicketStatus.AI;
-    lastClosed.closedAt = null as unknown as Date; // limpar fechamento
-    lastClosed.lastMessageAt = new Date();
-    const reopened = await this.ticketRepository.save(lastClosed);
-
-    await this.createNewMessage(
-      'OMNIFY',
-      reopened.id,
-      'TICKET_REOPEN_MARKER',
-      TicketMessageSender.OMNIFY,
-      TicketMessageType.TEXT,
-      companyId,
-    );
-
-    return reopened;
   }
 
   /**
@@ -733,6 +702,7 @@ export class TicketsService {
    * @param transferTicketDto Dados da transferência
    * @param currentUser Usuário atual
    * @param ticketId ID do ticket
+   * @param whatsappApi Se é para enviar para o WhatsApp API
    */
   async transferTicket(
     transferTicketDto: TransferTicketDto,
@@ -825,13 +795,6 @@ export class TicketsService {
 
     if (!ticket) {
       throw new NotFoundException('Ticket not found');
-    }
-
-    // envia mensagem para o whatsapp
-    await this.sendMessageToWhatsapp(ticket, messageContent);
-
-    if (transferTicketDto.closeTicket) {
-      await this.sendRatingRequestMessage(ticket);
     }
 
     return await updateQuery.execute();
@@ -965,7 +928,7 @@ export class TicketsService {
     companyId: number,
     customerPhone: string,
     customerName: string,
-    channel: string = 'WHATSAPP_API',
+    // channel: string = 'WHATSAPP_API',
   ): Promise<Ticket> {
     // Garante existência do cliente
     let customer = await this.customersService.findOneByPhone(
@@ -996,7 +959,7 @@ export class TicketsService {
         status: TicketStatus.AI,
         customerId: customer.id,
         companyId,
-        channel,
+        // channel,
         score: 0,
         lastMessageAt: new Date(),
       });
@@ -1231,7 +1194,7 @@ export class TicketsService {
    * @param senderName Nome do remetente
    * @param messageType Tipo de mensagem
    */
-  private async createNewMessage(
+  async createNewMessage(
     senderIdentifier: string,
     ticketId: number,
     message: string,
@@ -1340,7 +1303,7 @@ export class TicketsService {
       status: workflowAgent?.id ? TicketStatus.AI : TicketStatus.IN_PROGRESS,
       customerId: buffer.customerId,
       companyId: buffer.companyId,
-      channel: buffer.channel,
+      // channel: buffer.channel,
       areaId: workflowTeam?.id ? workflowTeam?.id : undefined,
       userId: workflowUser?.id ? workflowUser?.id : undefined,
       agentId: workflowAgent?.id ? workflowAgent?.id : undefined,
@@ -1864,5 +1827,39 @@ ${rating >= 4 ? 'Ficamos felizes que você tenha gostado do nosso atendimento! �
 Se precisar de mais alguma coisa, estaremos aqui para ajudar!`;
 
     await this.sendMessageToWhatsapp(ticket, message, 'Sistema de Avaliação');
+  }
+
+  async createCustomerTicketMessage(
+    createCustomerTicketMessage: CreateAITicketMessageDto,
+  ) {
+    const message = this.ticketMessageRepository.create({
+      ticketId: createCustomerTicketMessage.ticketId,
+      senderIdentifier: TicketMessageSender.CUSTOMER,
+      message: createCustomerTicketMessage.content,
+      senderType: TicketMessageSender.CUSTOMER,
+      messageType: TicketMessageType.TEXT,
+    });
+    await this.ticketMessageRepository.save(message);
+  }
+
+  async findAllTicketsByCustomerId(customerId: number): Promise<Ticket[]> {
+    return await this.ticketRepository.find({
+      where: {
+        customerId,
+      },
+    });
+  }
+
+  async create(companyId: number, customerId: number): Promise<Ticket> {
+    const ticket = this.ticketRepository.create({
+      status: TicketStatus.AI,
+      // channel: TicketChannel.WHATSAPP_API,
+      score: 0,
+      customerId: customerId,
+      companyId: companyId,
+    });
+
+    await this.ticketRepository.save(ticket);
+    return ticket;
   }
 }

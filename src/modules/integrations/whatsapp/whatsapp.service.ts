@@ -11,6 +11,7 @@ import {
   SetInstanceWebhookResponse,
   ConnectInstanceResponse,
   SendPlainTextResponse,
+  LocationMessage,
 } from '@utils/types/whatsapp-api.types';
 
 interface CreateInstanceRequestConfig
@@ -21,7 +22,8 @@ interface CreateInstanceRequestConfig
 export class IntegrationWhatsappService {
   private whatsappApiUrl: string = 'https://whatsapp-api.vertify.com.br';
   private whatsAppApiKey: string = '429683C4C977415CAAFCCE10F7D57E11';
-  private whatsAppApiWebhook: string = 'https://dac121622b89.ngrok-free.app/webhook/whatsapp-api';
+  private whatsAppApiWebhook: string =
+    'https://dac121622b89.ngrok-free.app/webhook/whatsapp-api';
 
   constructor() {}
 
@@ -147,15 +149,9 @@ export class IntegrationWhatsappService {
   async sendPlainText(
     sendPlainTextDto: SendPlainTextDto,
     instanceName: string,
-    instanceHash: string
+    instanceHash: string,
   ): Promise<SendPlainTextResponse | undefined> {
     try {
-      console.log(`[WhatsApp API] Enviando mensagem para ${instanceName}:`, {
-        url: `${this.whatsappApiUrl}/message/sendText/${instanceName}`,
-        payload: sendPlainTextDto,
-        headers: { apikey: instanceHash }
-      });
-
       const { data } = await axios.post(
         `${this.whatsappApiUrl}/message/sendText/${instanceName}`,
         sendPlainTextDto,
@@ -167,10 +163,77 @@ export class IntegrationWhatsappService {
         },
       );
 
-      console.log(`[WhatsApp API] ✅ Mensagem enviada com sucesso:`, data);
       return data;
     } catch (error) {
-      console.error(`[WhatsApp API] ❌ Erro ao enviar mensagem:`, error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * Envia um indicador de digitação
+   * @param customerPhone Número do cliente
+   * @param isTyping Se está digitando ou não
+   * @param instanceName Nome da instância
+   * @param instanceHash Hash da instância
+   */
+  async sendTypingIndicator(
+    customerPhone: string,
+    isTyping: boolean,
+    instanceName: string,
+    instanceHash: string,
+  ): Promise<void> {
+    try {
+      await axios.post(
+        `${this.whatsappApiUrl}/chat/sendPresence/${instanceName}`,
+        {
+          number: customerPhone,
+          presence: isTyping ? 'composing' : 'paused',
+          delay: isTyping ? 2000 : 0,
+        },
+        {
+          headers: {
+            apikey: instanceHash,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Envia uma localização
+   * @param customerPhone Número do cliente
+   * @param latitude Latitude
+   * @param longitude Longitude
+   * @param instanceName Nome da instância
+   * @param instanceHash Hash da instância
+   */
+  async sendLocation(
+    customerPhone: string,
+    locationMessage: LocationMessage,
+    instanceName: string,
+    instanceHash: string,
+  ): Promise<void> {
+    try {
+      await axios.post(
+        `${this.whatsappApiUrl}/message/sendLocation/${instanceName}`,
+        {
+          number: customerPhone,
+          name: locationMessage.name,
+          address: locationMessage.address,
+          latitude: locationMessage.latitude,
+          longitude: locationMessage.longitude,
+        },
+        {
+          headers: {
+            apikey: instanceHash,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+    } catch (error) {
       throw error;
     }
   }

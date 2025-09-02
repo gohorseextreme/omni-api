@@ -139,3 +139,10 @@ export interface WhatsappApiWebhookData {
   instanceId: string;
   source?: string; // e.g., 'ios'
 }
+
+export interface LocationMessage {
+  latitude: number;
+  longitude: number;
+  name?: string;
+  address?: string;
+}
