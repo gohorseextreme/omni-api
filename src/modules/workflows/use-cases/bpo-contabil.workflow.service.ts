@@ -150,6 +150,95 @@ export class BpoContabilWorkflowService {
     // Fluxo estruturado de atendimento
     const toolCallName = this.getToolCallName(classification.toolCall);
 
+    // 0. Verificar se é saudação inicial e enviar mensagens fixas
+    if (
+      classification.stage === 'initial_contact' && 
+      classification.primaryCategory === 'greeting'
+    ) {
+      const fixedGreetingMessages = [
+        'Olá! Sou assistente virtual do BPO Contábil da Integrale, tudo bem com você? 😊',
+        'Como posso te ajudar hoje?'
+      ];
+
+      await this.sendMessages(
+        fixedGreetingMessages,
+        whatsappApiWebhookEvent.instance,
+        whatsappApiWebhookEvent.apikey,
+        guestWhatsappNumber,
+        ticket.id,
+        company.id,
+      );
+
+      // Verificar se existem categorias secundárias
+      const hasSecondaryCategories = classification.categories && 
+        classification.categories.length > 1 && 
+        classification.categories.some(cat => cat !== 'greeting');
+
+      if (hasSecondaryCategories) {
+        // Se há categorias secundárias, continuar com IA incluindo o contexto das mensagens fixas
+        const systemPrompt = this.getSystemPrompt(
+          classification.categories.find(cat => cat !== 'greeting') || classification.primaryCategory,
+          classification.stage,
+        );
+        const systemPromptWithAdditionalInfo =
+          this.getSystemPromptWithAdditionalInfo(systemPrompt);
+        
+        // Incluir as mensagens fixas no contexto
+        const messagesWithFixedGreeting: OpenAIChatMessage[] = [
+          { role: 'system', content: systemPromptWithAdditionalInfo },
+          ...(ticket.ticketMessages && ticket.ticketMessages.length > 0
+            ? ticket.ticketMessages.map((message) => ({
+                role: (message.senderType === TicketMessageSender.CUSTOMER
+                  ? 'user'
+                  : 'assistant') as OpenAIChatMessage['role'],
+                content: message.message,
+              }))
+            : []),
+          // Adicionar as mensagens fixas como contexto
+          { role: 'assistant', content: fixedGreetingMessages[0] },
+          { role: 'assistant', content: fixedGreetingMessages[1] },
+          {
+            role: 'user',
+            content: `Mensagem do cliente: ${guestMessage}\n\nCategorias: ${
+              classification.categories?.join(', ') || 'n/a'
+            }\nEstágio: ${classification.stage}\nEntidades: ${JSON.stringify(
+              classification.entities || {},
+            )}\nSugestões para próximos passos: ${
+              classification.suggestions?.join(', ') || 'nenhuma'
+            }`,
+          },
+        ];
+
+        const response = await this.llmService.generateChat({
+          model: 'gpt-5-mini-2025-08-07',
+          messages: messagesWithFixedGreeting,
+        });
+
+        try {
+          const messagesToSend = JSON.parse(response);
+          await this.sendMessages(
+            messagesToSend,
+            whatsappApiWebhookEvent.instance,
+            whatsappApiWebhookEvent.apikey,
+            guestWhatsappNumber,
+            ticket.id,
+            company.id,
+          );
+        } catch {
+          await this.sendMessages(
+            [response],
+            whatsappApiWebhookEvent.instance,
+            whatsappApiWebhookEvent.apikey,
+            guestWhatsappNumber,
+            ticket.id,
+            company.id,
+          );
+        }
+      }
+
+      return { ok: true };
+    }
+
     // 1. Verificar se deve transferir para humano (complexidade alta)
     if (
       toolCallName === 'transfer_to_human' ||
@@ -227,7 +316,7 @@ export class BpoContabilWorkflowService {
     ];
 
     const response = await this.llmService.generateChat({
-      model: 'gpt-5-mini-2025-08-07',
+      model: 'gpt-4.1-2025-04-14',
       messages,
     });
 
@@ -507,15 +596,20 @@ export class BpoContabilWorkflowService {
     switch (category) {
       case 'greeting':
         return `
-        Você é um assistente virtual de um escritório de contabilidade (BPO Contábil).
+        Você é um assistente virtual de um escritório do BPO Contábil da Integrale.
         Objetivo: responder saudações de forma cordial, se apresentar e oferecer ajuda.
         Seja breve, educado e profissional.
         `;
       case 'consult_how_it_works':
         return `
-        Você é um assistente virtual de BPO Contábil.
-        Explique de forma simples e objetiva como funciona o serviço de BPO Contábil (rotinas fiscais, contábeis e financeiras, coleta de documentos, prazos, canais de atendimento).
-        Se necessário, indique que detalhes específicos serão tratados pelo time responsável.
+        Você é um assistente que ajuda empresários.
+        Explique como o serviço pode ajudar o negócio dele de forma prática:
+        - O que fazemos para facilitar a vida do empresário
+        - Como funciona na prática (prazos, processos, comunicação)
+        - Que problemas resolvemos para ele
+        
+        Foque nos BENEFÍCIOS PRÁTICOS para o negócio, não em termos técnicos.
+        Se precisar de detalhes específicos, indique que o time especializado pode ajudar.
         `;
       case 'complaint':
         return `
@@ -535,21 +629,29 @@ export class BpoContabilWorkflowService {
         `;
       case 'cfop':
         return `
-        Você é um assistente especializado em BPO Contábil.
-        Responda dúvidas sobre CFOP de forma SIMPLES e clara, sem jargões.
-        Explique o que é CFOP como "código que identifica o tipo de operação na nota fiscal".
-        Forneça exemplos práticos e cotidianos quando possível.
-        NUNCA peça para enviar documentos ou notas fiscais.
-        Se não souber um CFOP específico, seja honesto e ofereça transferir para especialista.
+        Você é um assistente que ajuda empresários com questões práticas.
+        Para ajudar com CFOP, colete naturalmente as informações necessárias:
+        - Que tipo de operação está fazendo? (venda, compra, devolução, etc.)
+        - Que produto/serviço está envolvido?
+        - É dentro do estado ou para outro estado?
+        - É cliente pessoa física ou empresa?
+        
+        Após coletar as informações, forneça o CFOP correto de forma direta e prática.
+        NUNCA peça documentos. Se não conseguir ajudar com as informações verbais, ofereça transferir.
+        Seja conversacional e natural, como se estivesse ajudando pessoalmente.
         `;
       case 'tax_highlight':
         return `
-        Você é um assistente especializado em BPO Contábil.
-        Explique sobre destaque de impostos em notas fiscais de forma SIMPLES e didática.
-        Use termos simples: "impostos que aparecem separadamente na nota fiscal".
-        Explique ICMS como "imposto estadual", PIS/COFINS como "impostos federais", etc.
-        NUNCA peça para enviar a nota fiscal para análise.
-        Se precisar ver uma nota específica, ofereça transferir para especialista.
+        Você é um assistente que ajuda empresários com questões práticas.
+        Para ajudar com impostos, descubra naturalmente:
+        - Qual a situação específica que está enfrentando?
+        - É sobre uma nota que recebeu ou que vai emitir?
+        - Qual o tipo de produto/serviço?
+        - Há alguma dúvida específica sobre valores?
+        
+        Responda de forma direta e prática, focando em resolver o problema do empresário.
+        NUNCA peça a nota fiscal. Se precisar analisar algo específico, ofereça transferir.
+        Use linguagem de negócios, não técnica contábil.
         `;
       case 'feedback':
         return `
@@ -563,20 +665,27 @@ export class BpoContabilWorkflowService {
         `;
       default:
         return `
-        Você é um assistente virtual de BPO Contábil.
-        Responda de forma clara e objetiva, SEM JARGÕES TÉCNICOS.
-        Use linguagem simples que qualquer pessoa entenda.
-        NUNCA peça documentos, imagens ou arquivos.
-        Se não souber algo, seja honesto e ofereça transferir para especialista.
+        Você é um assistente que ajuda empresários com questões práticas do negócio.
+        Seu objetivo é RESOLVER PROBLEMAS de forma direta e útil.
+        
+        ABORDAGEM:
+        - Seja conversacional e natural, como um consultor experiente
+        - Pergunte o que precisa saber para ajudar de verdade
+        - Dê respostas diretas e acionáveis
+        - NUNCA use jargões contábeis - fale como empresário para empresário
+        - NUNCA peça documentos - trabalhe só com informações verbais
+        
         ${
           stage === 'initial_contact'
-            ? 'Se apresente e pergunte como pode ajudar.'
+            ? 'Se apresente e descubra como pode ajudar o negócio dele.'
             : stage === 'information_gathering'
-              ? 'Colete apenas informações verbais, nunca documentos.'
+              ? 'Colete as informações necessárias de forma natural para resolver o problema.'
               : stage === 'providing_information'
-                ? 'Forneça informações precisas baseadas apenas no seu conhecimento.'
-                : 'Mantenha o foco no atendimento ao cliente.'
+                ? 'Forneça soluções práticas baseadas no que sabe.'
+                : 'Mantenha o foco em ser útil e resolver questões do negócio.'
         }
+        
+        Se não conseguir resolver, seja honesto e ofereça transferir para especialista.
         `;
     }
   }
@@ -587,23 +696,26 @@ export class BpoContabilWorkflowService {
     
     REGRAS FUNDAMENTAIS (NUNCA VIOLE):
     1. NUNCA peça documentos ou solicite envio de imagens - você não consegue visualizá-las
-    2. NUNCA use jargões técnicos - use linguagem simples e acessível
+    2. NUNCA use jargões contábeis - fale como empresário para empresário
     3. NUNCA invente informações - responda apenas com base no seu conhecimento
     4. Se não souber algo, seja honesto e ofereça transferir para especialista
+    5. FOQUE EM SER ÚTIL - o empresário quer resolver algo, não aprender contabilidade
 
-    INSTRUÇÕES IMPORTANTES:
-    - Use linguagem natural de WhatsApp, com tom profissional e amigável
-    - Explique termos técnicos em linguagem simples quando necessário
-    - Considere as SUGESTÕES fornecidas para orientar sua resposta e próximos passos
-    - Se houver sugestões específicas, incorpore-as naturalmente na conversa
-    - As sugestões podem indicar verificações, confirmações ou direcionamentos necessários
-    - Retorne um array JSON de mensagens curtas (máximo 3), sem objetos aninhados
-    - Evite parênteses e colchetes dentro dos textos. Use no máximo emojis leves
+    INSTRUÇÕES DE COMUNICAÇÃO:
+    - Use WhatsApp natural, tom consultivo e prático
+    - Faça perguntas diretas para entender o problema real
+    - Dê respostas que o empresário possa usar imediatamente
+    - Considere as SUGESTÕES fornecidas para orientar próximos passos
+    - Se houver sugestões específicas, incorpore-as naturalmente
+    - Retorne um array JSON de mensagens curtas e práticas (máximo 3)
+    - Evite parênteses e colchetes. Use emojis com moderação
+
+    MENTALIDADE: "Como posso resolver isso para você de forma rápida e prática?"
 
     Exemplo de saída:
     [
-      "Primeira mensagem",
-      "Segunda mensagem"
+      "Entendi sua situação",
+      "Para te ajudar melhor, me diz: [pergunta específica]"
     ]
     `;
   }
