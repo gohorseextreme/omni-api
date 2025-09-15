@@ -16,6 +16,7 @@ import Stripe from 'stripe';
 import { WhatsappApiWebhookEvent } from '@utils/types/whatsapp-api.types';
 import { SalonClinicWorkflowService } from '@modules/workflows/use-cases/salon-clinic.workflow.service';
 import { BpoContabilWorkflowService } from '@modules/workflows/use-cases/bpo-contabil.workflow.service';
+import { WorkflowsService } from '@modules/workflows/workflows.service';
 @Controller('webhook')
 export class WebhookController {
   private readonly logger = new Logger(WebhookController.name);
@@ -32,6 +33,7 @@ export class WebhookController {
     // private readonly dispatcher: ClientFlowDispatcher,
     private readonly salonClinicWorkflow: SalonClinicWorkflowService,
     private readonly bpoContabilWorkflow: BpoContabilWorkflowService,
+    private readonly workflowsService: WorkflowsService,
   ) {}
 
   // WhatsApp webhook verification
@@ -70,12 +72,7 @@ export class WebhookController {
   ) {
     if (body.event === 'messages.upsert') {
       this.logger.log('messages.upsert', JSON.stringify(body, null, 2));
-      switch (body.instance) {
-        case 'vertify-bpo-contabil':
-          return await this.bpoContabilWorkflow.handleMessage(body);
-        default:
-          return await this.salonClinicWorkflow.handleMessage(body);
-      }
+      return await this.workflowsService.handleMessageWhatsappApi(body);
     }
     return { ok: true };
   }

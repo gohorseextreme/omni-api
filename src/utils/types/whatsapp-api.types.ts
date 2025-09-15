@@ -31,7 +31,16 @@ export interface CreateInstanceResponse {
 }
 
 export interface CreateInstanceConfig {
-  webhook: string;
+  webhook: {
+    url: string;
+    byEvents: boolean;
+    base64: boolean;
+    headers: {
+      autorization: string;
+      'Content-Type': string;
+    };
+    events: WebhookEvents[];
+  };
   integration: 'WHATSAPP-BAILEYS';
   qrcode: boolean;
   rejectCall: boolean;
@@ -145,4 +154,12 @@ export interface LocationMessage {
   longitude: number;
   name?: string;
   address?: string;
+}
+
+export interface DeleteInstanceResponse {
+  status: string;
+  error: string;
+  response: {
+    message: string;
+  };
 }

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
 import { TicketsService } from './tickets.service';
@@ -35,7 +35,7 @@ import { IntegrationsModule } from '@modules/integrations/integrations.module';
     AgentsModule,
     UsersModule,
     TeamsModule,
-    WorkflowsModule,
+    forwardRef(() => WorkflowsModule),
     SubscriptionModule,
     IntegrationsModule
   ],

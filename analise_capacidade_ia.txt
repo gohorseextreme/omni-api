@@ -1,0 +1,20 @@
+Análise de Capacidade da IA vs. Escalação Humana
+
+**O que a IA pode responder automaticamente:**
+
+*   **Saudações e Despedidas:** A IA pode facilmente gerenciar saudações ("bom dia", "boa tarde"), despedidas ("até mais", "obrigado") e expressões de cortesia, mantendo um tom amigável e profissional.
+*   **Solicitação de Documentos Padronizados:** A IA pode ser treinada para reconhecer e responder a pedidos de documentos comuns, como notas fiscais, boletos, relatórios e extratos, buscando os arquivos em um sistema integrado e enviando-os ao cliente.
+*   **Dúvidas Frequentes sobre Pagamentos:** Questões sobre datas de vencimento, juros por atraso e segundas vias de boletos podem ser respondidas pela IA, que consultaria o sistema para fornecer informações precisas.
+*   **Agendamento de Reuniões:** A IA pode verificar a disponibilidade de horários em calendários e agendar reuniões, enviando convites e confirmações automaticamente.
+*   **Questões sobre Cadastro e Acesso:** A IA pode guiar os usuários no processo de cadastro, recuperação de senha e acesso a portais, fornecendo instruções passo a passo.
+*   **Informações Básicas da Empresa:** A IA pode fornecer informações como CNPJ, endereço e dados de contato da empresa.
+
+**O que a IA precisa passar para um humano:**
+
+*   **Dúvidas Complexas e Específicas:** Perguntas que exigem interpretação de contratos, análise de casos específicos ou conhecimento aprofundado sobre a situação do cliente devem ser escaladas para um atendente humano.
+*   **Cancelamentos e Negociações:** Solicitações de cancelamento de serviços ou negociações de dívidas, que podem envolver políticas internas e tomada de decisão, devem ser tratadas por humanos.
+*   **Problemas Técnicos e Erros Inesperados:** Quando a IA não consegue resolver um problema ou quando o cliente relata um erro no sistema, a situação deve ser encaminhada para um especialista.
+*   **Situações de Conflito ou Insatisfação:** Clientes insatisfeitos ou em situações de conflito precisam de um atendimento empático e personalizado, que só um humano pode oferecer.
+*   **Solicitações que Exigem Análise de Múltiplos Fatores:** Casos que envolvem a análise de diversos documentos, históricos de conversas e múltiplos fatores para a tomada de decisão são mais bem tratados por um atendente humano.
+
+

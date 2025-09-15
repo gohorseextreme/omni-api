@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Workflow } from '@entities/workflow.entity';
@@ -8,9 +8,22 @@ import { UsersService } from '@modules/users/users.service';
 import { AgentsService } from '@modules/agents/agents.service';
 import { TeamsService } from '@modules/teams/teams.service';
 import { IntegrationsService } from '@modules/integrations/integrations.service';
+import { WhatsappApiWebhookEvent } from '@utils/types/whatsapp-api.types';
+import { DefaultWorkflowService } from './use-cases/default.workflow.service';
+
+// Interface para padronizar os use-cases de workflow
+interface WorkflowUseCase {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  start(
+    whatsappApiWebhookEvent: WhatsappApiWebhookEvent,
+    companyId: number,
+  );
+}
 
 @Injectable()
 export class WorkflowsService {
+  private workflowUseCases: Record<string, WorkflowUseCase>;
+
   constructor(
     @InjectRepository(Workflow)
     private readonly workflowRepository: Repository<Workflow>,
@@ -20,7 +33,12 @@ export class WorkflowsService {
     private readonly agentService: AgentsService,
     private readonly teamService: TeamsService,
     private readonly integrationService: IntegrationsService,
-  ) {}
+    private readonly defaultWorkflowService: DefaultWorkflowService,
+  ) {
+    this.workflowUseCases = {
+      default: this.defaultWorkflowService,
+    };
+  }
 
   async findOneWorkflowByChannelIdentifier(channelIdentifier: string) {
     return await this.workflowRepository.findOne({
@@ -130,4 +148,41 @@ export class WorkflowsService {
     });
   }
 
+  async handleMessageWhatsappApi(
+    whatsappApiWebhookEvent: WhatsappApiWebhookEvent,
+  ) {
+    const workflowIdentifier = whatsappApiWebhookEvent.sender.split('@')[0];
+    const integration =
+      await this.integrationService.findOneByIdentifier(workflowIdentifier);
+    if (!integration) {
+      throw new NotFoundException('Integration not found');
+    }
+
+
+    const workflow = await this.workflowRepository.findOneBy({
+      integrationId: integration.id,
+    });
+
+    if (!workflow) {
+      return await this.defaultWorkflowService.start(
+        whatsappApiWebhookEvent,
+        integration.companyId,
+      );
+    } else {
+      const workflowUseCase = this.workflowUseCases[workflow.name];
+      if (!workflowUseCase) {
+        console.warn(
+          `Workflow use-case '${workflow.name}' not found. Using default.`,
+        );
+        return await this.defaultWorkflowService.start(
+          whatsappApiWebhookEvent,
+          integration.companyId,
+        );
+      }
+      return await workflowUseCase.start(
+        whatsappApiWebhookEvent,
+        integration.companyId,
+      );
+    }
+  }
 }

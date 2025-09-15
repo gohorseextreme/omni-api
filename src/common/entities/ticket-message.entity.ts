@@ -19,6 +19,9 @@ export enum TicketMessageType {
   TEXT = 'TEXT',
   AUDIO = 'AUDIO',
   IMAGE = 'IMAGE',
+  VIDEO = 'VIDEO',
+  PVT = 'PVT',
+  COMMENT = 'COMMENT',
 }
 
 @Entity('ticket_messages')

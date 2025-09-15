@@ -104,7 +104,9 @@ export class SubscriptionService {
     }
   }
 
-  async findActiveByCompanyId(companyId: number): Promise<SubscriptionEntity | null> {
+  async findActiveByCompanyId(
+    companyId: number,
+  ): Promise<SubscriptionEntity | null> {
     try {
       return await this.subscriptionRepository.findOne({
         where: { companyId, status: SubscriptionStatus.ACTIVE },
@@ -144,7 +146,7 @@ export class SubscriptionService {
     return true;
   }
 
-  async updateUsage(feature: Feature, companyId: number) {
+  async updateUsage(feature: Feature, companyId: number, isUp: boolean = true) {
     const subscription = await this.findActiveByCompanyId(companyId);
 
     if (!subscription) {
@@ -157,7 +159,7 @@ export class SubscriptionService {
           feature,
         },
         {
-          currentUsage: () => `currentUsage + 1`,
+          currentUsage: () => `currentUsage ${isUp ? '+1' : '-1'}`,
         },
       );
     } catch (error) {
@@ -176,7 +178,7 @@ export class SubscriptionService {
       periodType: PeriodType.MONTHLY,
       status: SubscriptionStatus.ACTIVE,
       trialStart: new Date(),
-      trialEnd: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30), // 30 days
+      trialEnd: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7), // 7 days
     };
     const savedSubscriptions = await this.create(freeTrialDto, companyId);
 

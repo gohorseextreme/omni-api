@@ -16,6 +16,7 @@ import { FindAllCustomersDto } from './dto/find-all-customers.dto';
 import { UploadFileDto } from './dto/upload-image.dto';
 import { TicketsService } from '@modules/tickets/tickets.service';
 import { S3Service } from '@config/s3.service';
+import { IntegrationWhatsappService } from '@modules/integrations/whatsapp/whatsapp.service';
 
 @Injectable()
 export class CustomersService {
@@ -25,12 +26,14 @@ export class CustomersService {
     private readonly eventEmitter: EventEmitter2,
     @Inject(forwardRef(() => TicketsService))
     private readonly ticketsService: TicketsService,
+    private readonly whatsappService: IntegrationWhatsappService,
   ) {}
 
   async create(createCustomerDto: CreateCustomerDto) {
     try {
       const profilePicture = await this.getWhatsappProfilePictureAndSaveOnS3(
         createCustomerDto.phone,
+        createCustomerDto.instanceName,
       );
       console.log('profilePicture', profilePicture);
       const customer = this.customerRepository.create({
@@ -151,20 +154,12 @@ export class CustomersService {
 
   private async getWhatsappProfilePictureAndSaveOnS3(
     phone: string,
+    instanceName: string,
   ): Promise<string | null> {
     try {
-      const response = await axios.get(
-        `https://whatsapp-profile-pic.p.rapidapi.com/wspic/url?phone=${phone}`,
-        {
-          headers: {
-            'x-rapidapi-key': process.env.RAPIDAPI_KEY,
-            'x-rapidapi-host': process.env.RAPIDAPI_HOST,
-          },
-          timeout: 10000, // 10 segundos de timeout
-        },
-      );
+      const response = await this.whatsappService.getProfilePicture(phone, instanceName);
 
-      const profilePictureUrl = response.data;
+      const profilePictureUrl = response?.profilePictureUrl;
 
       if (
         !profilePictureUrl ||

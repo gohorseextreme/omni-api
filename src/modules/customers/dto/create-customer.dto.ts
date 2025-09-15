@@ -29,6 +29,10 @@ export class CreateCustomerDto {
   @IsOptional()
   phone: string;
 
+  @IsString()
+  @IsOptional()
+  instanceName: string;
+
   @IsNumber()
   @IsOptional()
   companyId?: number;

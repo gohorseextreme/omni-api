@@ -27,6 +27,9 @@ export class Workflow {
   @Column({ type: 'json', nullable: true, name: 'flow_data' })
   flowData: object;
 
+  @Column({ name: 'integration_id' })
+  integrationId: number;
+
   @Column({ name: 'company_id' })
   companyId: number;
 

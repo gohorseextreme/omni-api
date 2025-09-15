@@ -6,6 +6,7 @@ import { Customer } from '@entities/customer.entity';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 import { TicketsModule } from '@modules/tickets/tickets.module';
+import { IntegrationsModule } from '@modules/integrations/integrations.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { TicketsModule } from '@modules/tickets/tickets.module';
     JwtModule,
     ConfigModule,
     forwardRef(() => TicketsModule),
+    IntegrationsModule
   ],
   providers: [CustomersService],
   controllers: [CustomersController],

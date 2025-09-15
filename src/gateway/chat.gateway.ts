@@ -15,6 +15,8 @@ import { ConfigService } from '@nestjs/config';
   cors: {
     origin: '*',
   },
+  transports: ['websocket', 'polling'],
+  host: '0.0.0.0',
 })
 export class ChatGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect

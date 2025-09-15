@@ -12,6 +12,8 @@ import {
   ConnectInstanceResponse,
   SendPlainTextResponse,
   LocationMessage,
+  WebhookEvents,
+  DeleteInstanceResponse,
 } from '@utils/types/whatsapp-api.types';
 
 interface CreateInstanceRequestConfig
@@ -37,7 +39,39 @@ export class IntegrationWhatsappService {
   ): Promise<CreateInstanceResponse | undefined> {
     const payload: CreateInstanceRequestConfig = {
       ...createInstanceDto,
-      webhook: this.whatsAppApiWebhook,
+      webhook: {
+        url: this.whatsAppApiWebhook,
+        byEvents: false,
+        base64: true,
+        headers: {
+          autorization: 'Bearer TOKEN',
+          'Content-Type': 'application/json',
+        },
+        events: [
+          WebhookEvents.APPLICATION_STARTUP,
+          WebhookEvents.QRCODE_UPDATED,
+          WebhookEvents.MESSAGES_SET,
+          WebhookEvents.MESSAGES_UPSERT,
+          WebhookEvents.MESSAGES_UPDATE,
+          WebhookEvents.MESSAGES_DELETE,
+          WebhookEvents.SEND_MESSAGE,
+          WebhookEvents.CONTACTS_SET,
+          WebhookEvents.CONTACTS_UPSERT,
+          WebhookEvents.CONTACTS_UPDATE,
+          WebhookEvents.PRESENCE_UPDATE,
+          WebhookEvents.CHATS_SET,
+          WebhookEvents.CHATS_UPSERT,
+          WebhookEvents.CHATS_UPDATE,
+          WebhookEvents.CHATS_DELETE,
+          WebhookEvents.GROUPS_UPSERT,
+          WebhookEvents.GROUP_UPDATE,
+          WebhookEvents.GROUP_PARTICIPANTS_UPDATE,
+          WebhookEvents.CONNECTION_UPDATE,
+          WebhookEvents.CALL,
+          WebhookEvents.TYPEBOT_START,
+          WebhookEvents.TYPEBOT_CHANGE_STATUS,
+        ],
+      },
       integration: 'WHATSAPP-BAILEYS',
       qrcode: true,
       rejectCall: true,
@@ -52,6 +86,30 @@ export class IntegrationWhatsappService {
       const { data } = await axios.post(
         `${this.whatsappApiUrl}/instance/create`,
         payload,
+        {
+          headers: {
+            apikey: this.whatsAppApiKey,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+      return data;
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  /**
+   * Deleta uma instância
+   * @param instanceName Nome da intância para deletar
+   * @returns Promessa de DeleteInstanceResponse ou undefined
+   */
+  async deleteInstance(
+    instanceName: string,
+  ): Promise<DeleteInstanceResponse | undefined> {
+    try {
+      const { data } = await axios.delete(
+        `${this.whatsappApiUrl}/instance/delete/${instanceName}`,
         {
           headers: {
             apikey: this.whatsAppApiKey,
@@ -234,6 +292,73 @@ export class IntegrationWhatsappService {
         },
       );
     } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Busca imagem de perfil de um número de WhatsApp
+   * @param customerPhone Número do cliente
+   * @param instanceName Nome da instância
+   */
+  async getProfilePicture(
+    customerPhone: string,
+    instanceName: string,
+  ): Promise<{ wuid: string; profilePictureUrl: string } | undefined> {
+    try {
+      const { data } = await axios.post(
+        `${this.whatsappApiUrl}/chat/fetchProfilePictureUrl/${instanceName}`,
+        {
+          number: customerPhone,
+        },
+        {
+          headers: {
+            apikey: this.whatsAppApiKey,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+      return data;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Extrai base64 de uma mensagem de mídia
+   * @param messageId ID da mensagem
+   * @param instanceName Nome da instância
+   * @param instanceHash Hash da instância
+   * @param convertToMp4 Se deve converter áudio para MP4
+   * @returns Base64 da mídia
+   */
+  async getBase64FromMediaMessage(
+    messageId: string,
+    instanceName: string,
+    instanceHash: string,
+    convertToMp4: boolean = false,
+  ): Promise<{ base64: string; mimetype: string } | undefined> {
+    try {
+      const { data } = await axios.post(
+        `${this.whatsappApiUrl}/chat/getBase64FromMediaMessage/${instanceName}`,
+        {
+          message: {
+            key: {
+              id: messageId,
+            },
+          },
+          convertToMp4,
+        },
+        {
+          headers: {
+            apikey: instanceHash,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+      return data;
+    } catch (error) {
+      console.error('Erro ao obter base64 da mídia:', error);
       throw error;
     }
   }

@@ -19,6 +19,7 @@ import { InstancesService } from '@modules/instances/instances.service';
 import { CustomersService } from '@modules/customers/customers.service';
 import { CreateCustomerDto } from '@modules/customers/dto/create-customer.dto';
 import { TicketMessageSender } from '@entities/ticket-message.entity';
+import { TicketStatus } from '@entities/ticket.entity';
 
 export enum ConversationStage {
   INITIAL_CONTACT = 'initial_contact', // Primeiro contato
@@ -100,7 +101,11 @@ export class SalonClinicWorkflowService {
     );
 
     if (!ticket) {
-      ticket = await this.ticketsService.create(company.id, customer.id);
+      ticket = await this.ticketsService.create(
+        company.id,
+        TicketStatus.IN_PROGRESS,
+        customer.id,
+      );
     } else {
       ticket.ticketMessages.map((message) => {
         this.addMessage(
@@ -343,7 +348,7 @@ export class SalonClinicWorkflowService {
 
     this.logger.log('Resultado da classificação:', result);
 
-    return result
+    return result;
   }
 
   private getSystemPrompt(category: string) {

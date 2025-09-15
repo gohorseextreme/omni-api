@@ -20,6 +20,7 @@ import { TransferTicketDto } from './dto/transfer-ticket.dto';
 import { FindAllTicketsDto } from './dto/find-all-tickets.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UploadFileDto } from '@modules/teams/dto/upload-image.dto';
+import { CreateTicketDto } from './dto/create-ticket.dto';
 
 @Controller('tickets')
 export class TicketsController {
@@ -99,6 +100,13 @@ export class TicketsController {
       transferTicketDto,
       req.user,
       ticketId,
+    );
+  }
+
+  @Post('open-ticket-and-create-customer')
+  async openTicketAndCreateCustomer(@Body() createTicketDto: CreateTicketDto) {
+    return await this.ticketsService.openTicketAndCreateCustomer(
+      createTicketDto,
     );
   }
 }

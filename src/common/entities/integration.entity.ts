@@ -26,6 +26,9 @@ export class Integration {
   @Column()
   type: IntegrationType;
 
+  @Column()
+  identifier: string;
+
   @Column({ name: 'company_id' })
   companyId: number;
 

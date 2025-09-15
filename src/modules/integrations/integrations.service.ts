@@ -13,6 +13,9 @@ import { lastValueFrom } from 'rxjs';
 import { FreshdeskIntegrationDto } from './dto/freshdesk-integration.dto';
 import { CreateInstanceDto } from './dto/whatsapp-api-integration.dto';
 import { IntegrationWhatsappService } from './whatsapp/whatsapp.service';
+import { CreateInstanceResponse } from '@utils/types/whatsapp-api.types';
+import { SubscriptionService } from '@modules/subscription/subscription.service';
+import { Feature } from '@entities/usage-tracking.entity';
 
 @Injectable()
 export class IntegrationsService {
@@ -21,6 +24,7 @@ export class IntegrationsService {
     private readonly integrationRepository: Repository<Integration>,
     private readonly httpService: HttpService,
     private readonly integrationWhatsappService: IntegrationWhatsappService,
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
   /**
@@ -170,19 +174,62 @@ export class IntegrationsService {
   async whatsappApiIntegration(
     currentUser: User,
     createInstanceDto: CreateInstanceDto,
-  ): Promise<Integration | InternalServerErrorException> {
-    const wppApiResponse =
-      await this.integrationWhatsappService.createInstance(createInstanceDto);
-
-    const integrationCreated = this.integrationRepository.create({
-      type: IntegrationType.WHATSAPP_API,
-      companyId: currentUser.companyId,
-      config: wppApiResponse,
-      active: true,
-    });
-
+  ): Promise<
+    CreateInstanceResponse | InternalServerErrorException | undefined
+  > {
     try {
-      return await this.integrationRepository.save(integrationCreated);
+      const wppApiResponse =
+        await this.integrationWhatsappService.createInstance(createInstanceDto);
+
+      const integrationCreated = this.integrationRepository.create({
+        type: IntegrationType.WHATSAPP_API,
+        companyId: currentUser.companyId,
+        config: wppApiResponse,
+        active: true,
+      });
+
+      await this.integrationRepository.save(integrationCreated);
+
+      await this.subscriptionService.updateUsage(
+        Feature.INTEGRATIONS,
+        currentUser.companyId,
+      );
+      return wppApiResponse;
+    } catch (error) {
+      throw new InternalServerErrorException(
+        `Error creating instance: ${error}`,
+      );
+    }
+  }
+
+  /**
+   * Deletar instância para integrar com Whatsapp API
+   * @param currentUser - Usuário logado
+   * @param instanceName - Nome da instância
+   * @returns Integração criada
+   */
+  async deleteWhatsappApiIntegration(currentUser: User, instanceName: string) {
+    try {
+      const integration = await this.integrationRepository.findOneBy({
+        companyId: currentUser.companyId,
+        type: IntegrationType.WHATSAPP_API,
+        active: true,
+      });
+
+      if (!integration) {
+        throw new Error('Integration not found');
+      }
+
+      integration.active = false;
+
+      await this.integrationRepository.save(integration);
+      await this.integrationWhatsappService.deleteInstance(instanceName);
+
+      await this.subscriptionService.updateUsage(
+        Feature.INTEGRATIONS,
+        currentUser.companyId,
+        false,
+      );
     } catch (error) {
       throw new InternalServerErrorException(
         `Error creating instance: ${error}`,
@@ -361,5 +408,14 @@ export class IntegrationsService {
     });
 
     return !!integration;
+  }
+
+  /**
+   * Busca integração ativa por identificador
+   * @param identifier - Identificador da integração
+   * @returns Integração ativa
+   */
+  async findOneByIdentifier(identifier: string): Promise<Integration | null> {
+    return await this.integrationRepository.findOneBy({ identifier });
   }
 }

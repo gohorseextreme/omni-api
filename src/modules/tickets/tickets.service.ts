@@ -1,8 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository, In, FindOptionsWhere, IsNull } from 'typeorm';
+import { IntegrationWhatsappService } from '@modules/integrations/whatsapp/whatsapp.service';
 import {
   Ticket,
+  TicketChannel as TicketChannelEnum,
   TicketPriorityLevel,
   TicketStatus,
 } from '@entities/ticket.entity';
@@ -42,6 +49,8 @@ import { Feature } from '@entities/usage-tracking.entity';
 import { UploadFileDto } from '@modules/teams/dto/upload-image.dto';
 import { S3Service } from '@config/s3.service';
 import { EnumS3Bucket } from '@constants/enum-aws.const';
+import { CreateInstanceResponse } from '@utils/types/whatsapp-api.types';
+import { CreateTicketDto } from './dto/create-ticket.dto';
 
 interface MessageData {
   content: string;
@@ -81,11 +90,13 @@ export class TicketsService {
     private readonly chatGateway: ChatGateway,
     private readonly teamsService: TeamsService,
     private readonly llmService: OpenAIService,
+    @Inject(forwardRef(() => WorkflowsService))
     private readonly workflowsService: WorkflowsService,
     private readonly s3Service: S3Service,
     private readonly eventEmitter: EventEmitter2,
     private readonly integrationsService: IntegrationsService,
     private readonly subscriptionService: SubscriptionService,
+    private readonly whatsappService: IntegrationWhatsappService,
   ) {}
 
   /**
@@ -260,7 +271,10 @@ export class TicketsService {
     currentUser: User,
     findAllTicketsDto: FindAllTicketsDto,
   ) {
-    const { limit, page, search } = findAllTicketsDto;
+    let { limit, page } = findAllTicketsDto;
+    const { search } = findAllTicketsDto;
+    if (!page) page = '1';
+    if (!limit) limit = '1000';
     const skip = (Number(page) - 1) * Number(limit);
 
     const queryBuilder = this.ticketRepository.createQueryBuilder('ticket');
@@ -447,7 +461,7 @@ export class TicketsService {
       const ticketMessage = this.ticketMessageRepository.create({
         message: messageContent,
         ticketId: ticket.id,
-        senderName: ticket.agent?.name || currentUser.name,
+        senderName: ticket.agent?.name || currentUser?.name,
         senderType: TicketMessageSender.AI,
         senderIdentifier: 'OMNIFY',
         messageType: TicketMessageType.TEXT,
@@ -488,7 +502,7 @@ export class TicketsService {
       companyId: updatedTicket.companyId,
       newStatus: changeTicketStatusDto.status,
       oldStatus: oldStatus,
-      changedByUserName: currentUser.name,
+      changedByUserName: currentUser?.name,
       messageSentToCustomer: messageContent,
       freshdeskTicketId: updatedTicket.freshdeskTicketId,
       newPriorityLevel: changeTicketStatusDto.priorityLevel,
@@ -509,6 +523,7 @@ export class TicketsService {
     sendMessageDto: SendMessageDto,
     currentUser: User,
   ): Promise<TicketMessage> {
+    console.log('currentUser', currentUser);
     const ticket = await this.ticketRepository.findOne({
       where: { id: ticketId },
       relations: ['customer', 'agent'],
@@ -520,7 +535,7 @@ export class TicketsService {
 
     const ticketMessage = this.ticketMessageRepository.create({
       message: sendMessageDto.message,
-      senderName: currentUser.name,
+      senderName: currentUser?.name || undefined,
       ticketId,
       senderType: TicketMessageSender.USER,
       senderIdentifier: 'OMNIFY',
@@ -530,7 +545,7 @@ export class TicketsService {
     await this.sendMessageToWhatsapp(
       ticket,
       sendMessageDto.message,
-      currentUser.name,
+      currentUser?.name || undefined,
     );
 
     await this.ticketMessageRepository.save(ticketMessage);
@@ -560,14 +575,14 @@ export class TicketsService {
 
     const ticketMessage = this.ticketMessageRepository.create({
       message: s3ImageUrl,
-      senderName: currentUser.name,
+      senderName: currentUser?.name,
       ticketId,
       senderType: TicketMessageSender.USER,
       senderIdentifier: 'OMNIFY',
       messageType: TicketMessageType.IMAGE,
     });
 
-    await this.sendImageToWhatsapp(ticket, s3ImageUrl, currentUser.name);
+    await this.sendImageToWhatsapp(ticket, s3ImageUrl, currentUser?.name);
 
     await this.ticketMessageRepository.save(ticketMessage);
     this.chatGateway.emitNewMessage(ticket.companyId, ticketMessage);
@@ -709,7 +724,6 @@ export class TicketsService {
     currentUser: User,
     ticketId: number,
   ) {
-    // Usar QueryBuilder para controle total sobre o UPDATE
     let updateQuery = this.ticketRepository
       .createQueryBuilder()
       .update(Ticket)
@@ -784,18 +798,18 @@ export class TicketsService {
       ticketId,
       messageContent,
       TicketMessageSender.OMNIFY,
-      TicketMessageType.TEXT,
+      TicketMessageType.COMMENT,
       currentUser.companyId,
     );
 
-    const ticket = await this.ticketRepository.findOne({
-      where: { id: ticketId },
-      relations: ['customer', 'agent'],
-    });
+    // const ticket = await this.ticketRepository.findOne({
+    //   where: { id: ticketId },
+    //   relations: ['customer', 'agent'],
+    // });
 
-    if (!ticket) {
-      throw new NotFoundException('Ticket not found');
-    }
+    // if (!ticket) {
+    //   throw new NotFoundException('Ticket not found');
+    // }
 
     return await updateQuery.execute();
   }
@@ -1066,6 +1080,119 @@ export class TicketsService {
   }
 
   /**
+   * Processa buffer de áudio (salva no S3 e transcreve)
+   * @param audioBuffer Buffer do áudio
+   * @param fileName Nome do arquivo
+   * @param companyId ID da empresa
+   * @returns Objeto com transcrição e URL do S3
+   */
+  async processAudioBuffer(
+    audioBuffer: Buffer,
+    fileName: string,
+  ): Promise<{ s3AudioUrl: string }> {
+    try {
+      console.log('Processing audio buffer:', { 
+        bufferSize: audioBuffer.length, 
+        fileName 
+      });
+      
+      // 1. Salvar no S3
+      const s3AudioUrl = await this.s3Service.uploadAudioFile(
+        audioBuffer,
+        fileName,
+      );
+
+      console.log('Audio uploaded to S3:', s3AudioUrl);
+      return { s3AudioUrl };
+    } catch (error) {
+      console.error('Erro ao processar áudio:', error);
+      throw new Error('Falha ao processar mensagem de áudio');
+    }
+  }
+
+  /**
+   * Processa buffer de imagem (salva no S3)
+   * @param imageBuffer Buffer da imagem
+   * @param fileName Nome do arquivo
+   * @param mimetype Tipo MIME da imagem
+   * @returns Objeto com URL do S3
+   */
+  async processImageBuffer(
+    imageBuffer: Buffer,
+    fileName: string,
+    mimetype: string,
+  ): Promise<{ s3ImageUrl: string }> {
+    try {
+      console.log('Processing image buffer:', { 
+        bufferSize: imageBuffer.length, 
+        fileName,
+        mimetype 
+      });
+      
+      // 1. Criar UploadFileDto
+      const uploadFile: UploadFileDto = {
+        originalname: fileName,
+        buffer: imageBuffer,
+        mimetype,
+        size: imageBuffer.length,
+      };
+
+      // 2. Salvar no S3
+      const s3ImageUrl = await this.s3Service.uploadFile(
+        uploadFile,
+        EnumS3Bucket.WHATSAPP_IMAGES,
+      );
+
+      console.log('Image uploaded to S3:', s3ImageUrl);
+      return { s3ImageUrl };
+    } catch (error) {
+      console.error('Erro ao processar imagem:', error);
+      throw new Error('Falha ao processar mensagem de imagem');
+    }
+  }
+
+  /**
+   * Processa buffer de vídeo (salva no S3)
+   * @param videoBuffer Buffer do vídeo
+   * @param fileName Nome do arquivo
+   * @param mimetype Tipo MIME do vídeo
+   * @returns Objeto com URL do S3
+   */
+  async processVideoBuffer(
+    videoBuffer: Buffer,
+    fileName: string,
+    mimetype: string,
+  ): Promise<{ s3VideoUrl: string }> {
+    try {
+      console.log('Processing video buffer:', { 
+        bufferSize: videoBuffer.length, 
+        fileName,
+        mimetype 
+      });
+      
+      // 1. Criar UploadFileDto
+      const uploadFile: UploadFileDto = {
+        originalname: fileName,
+        buffer: videoBuffer,
+        mimetype,
+        size: videoBuffer.length,
+      };
+
+      // 2. Salvar no S3 (usando bucket de imagens para vídeos também)
+      const s3VideoUrl = await this.s3Service.uploadFile(
+        uploadFile,
+        EnumS3Bucket.WHATSAPP_IMAGES,
+      );
+
+      console.log('Video uploaded to S3:', s3VideoUrl);
+      return { s3VideoUrl };
+    } catch (error) {
+      console.error('Erro ao processar vídeo:', error);
+      throw new Error('Falha ao processar mensagem de vídeo');
+    }
+  }
+
+  /**
    * Processa uma mensagem de áudio do WhatsApp
    * @param audioId ID do áudio no WhatsApp
    * @param customerId ID do cliente
@@ -1212,12 +1339,6 @@ export class TicketsService {
       messageType,
     });
     await this.ticketMessageRepository.save(ticketMessage);
-
-    if (senderType === TicketMessageSender.CUSTOMER) {
-      await this.ticketRepository.update(ticketId, {
-        lastMessageAt: new Date(),
-      });
-    }
 
     this.chatGateway.emitNewMessage(companyId, ticketMessage);
     this.eventEmitter.emit('ticket.message.created', {
@@ -1571,44 +1692,31 @@ export class TicketsService {
     message: string,
     senderName?: string,
   ) {
-    const whatsappPayload = {
-      messaging_product: 'whatsapp',
-      to: ticket.customer.phone,
-      type: 'text',
-      text: {},
-    };
+    let messageFormatted: string;
     if (senderName) {
-      whatsappPayload.text = {
-        body: `*${senderName}*\n\n${message}`,
-      };
+      messageFormatted = `*${senderName}*\n\n${message}`;
     } else {
-      whatsappPayload.text = {
-        body: message,
-      };
+      messageFormatted = message;
     }
     try {
       const integration =
         await this.integrationsService.findActiveIntegrationByCompanyIdAndType(
           ticket.companyId,
-          IntegrationType.WHATSAPP,
+          IntegrationType.WHATSAPP_API,
         );
-      const integrationConfig = integration?.config as {
-        access_token: string;
-        waba_id: string;
-        phoneNumbers: { data: { id: string }[] };
-      };
+      const integrationConfig = integration?.config as CreateInstanceResponse;
 
-      await lastValueFrom(
-        this.httpService.post(
-          `https://graph.facebook.com/v22.0/${integrationConfig.phoneNumbers.data[0].id}/messages`,
-          whatsappPayload,
-          {
-            headers: {
-              Authorization: `Bearer ${process.env.META_ACESS_TOKEN}`,
-              'Content-Type': 'application/json',
-            },
-          },
-        ),
+      if (!integration) {
+        throw new NotFoundException('Integration not found');
+      }
+
+      await this.whatsappService.sendPlainText(
+        {
+          number: ticket.customer.phone,
+          text: messageFormatted,
+        },
+        integrationConfig.instance.instanceName,
+        integrationConfig.hash,
       );
     } catch (error) {
       console.error(
@@ -1630,11 +1738,11 @@ export class TicketsService {
     currentUser: User,
   ): Promise<string> {
     if (transferTicketDto.closeTicket) {
-      return `Obrigado por entrar em contato! Foi um prazer te ajudar até aqui! 😊`;
+      return `O atendimento foi encerrado por ${currentUser?.name} às ${new Date().toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
     }
 
     if (transferTicketDto.userId) {
-      return `A partir deste momento, nosso especialista ${currentUser.name} assumirá a conversa para te auxiliar com ainda mais atenção. Foi um prazer te ajudar até aqui!`;
+      return `O atendimento foi transferido para ${currentUser?.name} às ${new Date().toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
     }
 
     if (transferTicketDto.teamId) {
@@ -1645,7 +1753,7 @@ export class TicketsService {
       if (!team) {
         throw new NotFoundException('Team not found');
       }
-      return `A partir deste momento, nossa equipe ${team.name} assumirá a conversa para te auxiliar com ainda mais atenção. Foi um prazer te ajudar até aqui!`;
+      return `O atendimento foi transferido para a equipe ${team.name} às ${new Date().toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
     }
 
     if (transferTicketDto.agentId) {
@@ -1656,7 +1764,7 @@ export class TicketsService {
       if (!agent) {
         throw new NotFoundException('Agent not found');
       }
-      return `A partir deste momento, nosso assistente virtual ${agent.name} assumirá a conversa para te auxiliar com ainda mais atenção. Foi um prazer te ajudar até aqui!`;
+      return `O atendimento foi transferido para ${agent.name} às ${new Date().toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
     }
 
     return '';
@@ -1850,16 +1958,71 @@ Se precisar de mais alguma coisa, estaremos aqui para ajudar!`;
     });
   }
 
-  async create(companyId: number, customerId: number): Promise<Ticket> {
+  async create(
+    companyId: number,
+    status: TicketStatus,
+    customerId?: number,
+  ): Promise<Ticket> {
     const ticket = this.ticketRepository.create({
-      status: TicketStatus.AI,
-      // channel: TicketChannel.WHATSAPP_API,
+      status: status,
+      channel: TicketChannelEnum.WHATSAPP_API,
       score: 0,
       customerId: customerId,
       companyId: companyId,
     });
 
-    await this.ticketRepository.save(ticket);
-    return ticket;
+    try {
+      await this.ticketRepository.save(ticket);
+      await this.subscriptionService.updateUsage(Feature.TICKETS, companyId);
+      this.chatGateway.emitNewTicket({ ...ticket });
+      this.eventEmitter.emit('ticket.created', {
+        ticketId: ticket.id,
+        companyId: ticket.companyId,
+        customerId: ticket.customerId,
+      });
+      return ticket;
+    } catch (error) {
+      console.error('Erro ao criar ticket:', error);
+      throw new Error('Falha ao criar ticket.');
+    }
+  }
+
+  async openTicketAndCreateCustomer(createTicketDto: CreateTicketDto) {
+    const { companyId, phone, name, instanceName, message } = createTicketDto;
+    let customer = await this.customersService.findOneByPhone(
+      phone,
+      companyId!,
+    );
+
+    if (!customer) {
+      customer = await this.customersService.create({
+        name: name,
+        phone: phone,
+        companyId: companyId,
+        instanceName,
+      } as CreateCustomerDto);
+    }
+
+    let ticket = await this.findOpenTicketByPhone(companyId!, phone);
+
+    if (!ticket) {
+      ticket = await this.create(
+        companyId!,
+        TicketStatus.IN_PROGRESS,
+        customer.id,
+      );
+    }
+
+    await this.createNewMessage(
+      phone,
+      ticket.id,
+      message,
+      TicketMessageSender.USER,
+      TicketMessageType.TEXT,
+      companyId!,
+      name,
+    );
+
+    return { ticket, customer, message };
   }
 }

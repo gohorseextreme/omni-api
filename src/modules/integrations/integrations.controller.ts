@@ -6,6 +6,7 @@ import {
   Body,
   Get,
   Param,
+  Delete,
 } from '@nestjs/common';
 import { IntegrationsService } from './integrations.service';
 import { AuthGuard } from '@guards/auth.guard';
@@ -45,6 +46,17 @@ export class IntegrationsController {
     );
   }
 
+  @Delete('whatsapp-api/:instanceName')
+  async deleteWhatsappApiIntegration(
+    @Request() req,
+    @Param('instanceName') instanceName: string,
+  ) {
+    return await this.integrationsService.deleteWhatsappApiIntegration(
+      req.user,
+      instanceName,
+    );
+  }
+
   @Post('freshdesk')
   async freshdeskIntegration(
     @Request() req,
@@ -58,6 +70,7 @@ export class IntegrationsController {
 
   @Get()
   async getIntegrations(@Request() req) {
+    console.log('getIntegrations');
     return await this.integrationsService.findAllIntegrations(req.user);
   }
 

@@ -30,7 +30,7 @@ export enum TicketPriorityLevel {
 }
 
 export enum TicketChannel {
-  WHATSAPP_API = 'WHATSAPP_API',
+  WHATSAPP_API = 'whatsapp',
 }
 
 export enum ConversationStage {
