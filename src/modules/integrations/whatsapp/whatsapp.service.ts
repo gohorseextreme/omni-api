@@ -351,7 +351,7 @@ export class IntegrationWhatsappService {
         },
         {
           headers: {
-            apikey: instanceHash,
+            apikey: this.whatsAppApiKey,
             'Content-Type': 'application/json',
           },
         },
