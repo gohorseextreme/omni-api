@@ -4,7 +4,7 @@ import {
   ExecutionContext,
   ForbiddenException,
 } from '@nestjs/common';
-import { SubscriptionService } from '../subscription/subscription.service';
+import { SubscriptionService } from '../modules/subscription/subscription.service';
 
 @Injectable()
 export class SubscriptionGuard implements CanActivate {

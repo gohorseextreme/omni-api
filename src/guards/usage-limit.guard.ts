@@ -1,8 +1,8 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Feature } from 'src/subscription/entities/usage-tracking.entity';
-import { SubscriptionService } from 'src/subscription/subscription.service';
-import { FEATURE_KEY } from 'src/decorators/feature.decorator';
+import { Feature } from '@entities/usage-tracking.entity';
+import { SubscriptionService } from '@modules/subscription/subscription.service';
+import { FEATURE_KEY } from '@common/decorators/feature-flag.decorator';
 
 @Injectable()
 export class UsageLimitGuard implements CanActivate {
@@ -33,4 +33,4 @@ export class UsageLimitGuard implements CanActivate {
 
     return true;
   }
-} 
+}

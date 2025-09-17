@@ -26,6 +26,93 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## 🏪 Sistema de Workflows para Salões e Clínicas
+
+Este projeto inclui um sistema avançado de workflows configuráveis para salões de beleza e clínicas, com suporte a múltiplas mensagens humanizadas via WhatsApp.
+
+### ✨ Funcionalidades
+
+- **Configuração Centralizada**: Todos os dados específicos de cada cliente são armazenados no `manifest.json`
+- **Mensagens Humanizadas**: Respostas em múltiplas mensagens com delay natural
+- **Personalização Total**: Personalidade, serviços, horários e conversas totalmente configuráveis
+- **Multi-clientes**: Suporte a vários salões/clínicas no mesmo sistema
+- **Integração WhatsApp**: Envio automático de mensagens via API do WhatsApp
+
+### 📋 Como Adicionar um Novo Cliente
+
+1. **Adicione no `manifest.json`**:
+```json
+{
+  "clients": {
+    "seu-cliente-id": {
+      "business": {
+        "name": "Nome do Salão",
+        "type": "beauty-salon",
+        "description": "Descrição do negócio",
+        "personality": {
+          "name": "Nome da atendente",
+          "tone": "simpática",
+          "style": "amigável",
+          "language": "pt-BR",
+          "emoji_usage": "moderate"
+        }
+      },
+      "services": {
+        "corte_basico": {
+          "name": "Corte Básico",
+          "duration": 30,
+          "price": "R$ 25,00",
+          "description": "Corte simples e rápido",
+          "category": "corte"
+        }
+      },
+      "schedule": {
+        "available_times": ["09:00", "10:00", "11:00"],
+        "working_days": ["monday", "tuesday", "wednesday"],
+        "timezone": "America/Sao_Paulo"
+      },
+      "conversation": {
+        "welcome_message": [
+          "Oi! Sou a {personality_name} do {business_name}!",
+          "Como posso te ajudar hoje? 💕"
+        ]
+      }
+    }
+  }
+}
+```
+
+2. **Configure no banco de dados**:
+   - Crie uma instância com `flowKey` igual ao ID do cliente
+   - Configure as credenciais do WhatsApp
+
+3. **O sistema automaticamente**:
+   - Carrega as configurações do `manifest.json`
+   - Registra o workflow para o cliente
+   - Aplica todas as personalizações
+
+### 🏗️ Arquitetura
+
+```
+src/modules/clients/
+├── manifest.json                    # Configurações centralizadas
+├── types/manifest.types.ts          # Interfaces TypeScript
+├── services/configuration.service.ts # Service de configuração
+├── beauty-salon-and-clinic/         # Workflow genérico
+│   ├── beauty-salon-and-clinic.workflow.service.ts
+│   ├── beauty-salon-and-clinic.dispatcher.service.ts
+│   └── beauty-salon-and-clinic.module.ts
+└── roberta-brito/                   # Cliente específico (exemplo)
+```
+
+### 🎯 Benefícios
+
+- **Rapidez de Setup**: Adicione novos clientes em minutos
+- **Consistência**: Mesmo workflow para todos os clientes
+- **Flexibilidade**: Cada cliente com sua própria personalidade
+- **Escalabilidade**: Suporte a centenas de clientes
+- **Manutenção**: Atualizações aplicam a todos automaticamente
+
 ## Project setup
 
 ```bash

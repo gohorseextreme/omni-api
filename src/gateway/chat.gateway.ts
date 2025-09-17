@@ -6,8 +6,8 @@ import {
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { TicketMessage } from 'src/tickets/entities/ticket-message.entity';
-import { Ticket } from 'src/tickets/entities/ticket.entity';
+import { TicketMessage } from '@entities/ticket-message.entity';
+import { Ticket } from '@entities/ticket.entity';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 
@@ -15,6 +15,8 @@ import { ConfigService } from '@nestjs/config';
   cors: {
     origin: '*',
   },
+  transports: ['websocket', 'polling'],
+  host: '0.0.0.0',
 })
 export class ChatGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect

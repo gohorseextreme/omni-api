@@ -3,22 +3,22 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { TicketsModule } from './tickets/tickets.module';
-import { CustomersModule } from './customers/customers.module';
-import { WebhookModule } from './webhook/webhook.module';
-import { CompaniesModule } from './companies/companies.module';
-import { AuthModule } from './auth/auth.module';
-import { UsersModule } from './users/users.module';
-import { AgentsModule } from './agents/agents.module';
-import { IntegrationsModule } from './integrations/integrations.module';
-import { VeraiModule } from './verai/verai.module';
-import { TeamsModule } from './teams/teams.module';
-import { UtilsModule } from './utils/utils.module';
-import { AnalyticsModule } from './analytics/analytics.module';
-import { WorkflowsModule } from './workflows/workflows.module';
+import { TicketsModule } from './modules/tickets/tickets.module';
+import { CustomersModule } from '@modules/customers/customers.module';
+import { WebhookModule } from './modules/webhook/webhook.module';
+import { CompaniesModule } from '@modules/companies/companies.module';
+import { AuthModule } from '@modules/auth/auth.module';
+import { UsersModule } from '@modules/users/users.module';
+import { AgentsModule } from '@modules/agents/agents.module';
+import { TeamsModule } from '@modules/teams/teams.module';
+import { AnalyticsModule } from '@modules/analytics/analytics.module';
+import { WorkflowsModule } from './modules/workflows/workflows.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
-import { SubscriptionModule } from './subscription/subscription.module';
+import { SubscriptionModule } from '@modules/subscription/subscription.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { IntegrationWhatsappModule } from './modules/integrations/whatsapp/whatsapp.module';
+import { IntegrationsModule } from '@modules/integrations/integrations.module';
+import { GoogleCalendarModule } from '@modules/integrations/google-calendar/google-calendar.module';
 
 @Module({
   imports: [
@@ -45,13 +45,13 @@ import { ScheduleModule } from '@nestjs/schedule';
     AuthModule,
     UsersModule,
     AgentsModule,
-    IntegrationsModule,
-    VeraiModule,
     TeamsModule,
-    UtilsModule,
     AnalyticsModule,
     WorkflowsModule,
     SubscriptionModule,
+    IntegrationWhatsappModule,
+    IntegrationsModule,
+    GoogleCalendarModule
   ],
   controllers: [AppController],
   providers: [AppService],
