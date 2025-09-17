@@ -2115,16 +2115,6 @@ Se precisar de mais alguma coisa, estaremos aqui para ajudar!`;
       );
     }
 
-    await this.createNewMessage(
-      phone,
-      ticket.id,
-      message,
-      TicketMessageSender.USER,
-      TicketMessageType.TEXT,
-      companyId!,
-      name,
-    );
-
     return { ticket, customer, message };
   }
 }
