@@ -8,7 +8,6 @@ import {
 } from '@nestjs/common';
 import { LessThan, Repository } from 'typeorm';
 import {
-  PeriodType,
   PlanType,
   SubscriptionEntity,
   SubscriptionStatus,
@@ -26,18 +25,7 @@ import { Cron } from '@nestjs/schedule';
 @Injectable()
 export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
-  private readonly PRICE_ID_ESSENTIALS_YEARLY =
-    'price_1RvdqPRqvquqXQlp1gpxnD7H';
-  private readonly PRICE_ID_ESSENTIALS_MONTHLY =
-    'price_1RvdqsRqvquqXQlpFAAUoJ4h';
-  private readonly PRICE_ID_PROFESSIONAL_YEARLY =
-    'price_1RvdmuRqvquqXQlp5pieLWCP';
-  private readonly PRICE_ID_PROFESSIONAL_MONTHLY =
-    'price_1RvdpBRqvquqXQlpfZjh6F44';
-  private readonly PRICE_ID_ENTERPRISE_YEARLY =
-    'price_1RvJ6wRtDcKQ7vAivF4Spfhj';
-  private readonly PRICE_ID_ENTERPRISE_MONTHLY =
-    'price_1RvJ6xRtDcKQ7vAiWRulXqJs';
+  private readonly PRICE_ID = 'prod_T3rWvMuo1Z3qNh';
 
   constructor(
     @InjectRepository(SubscriptionEntity)
@@ -65,6 +53,12 @@ export class SubscriptionService {
     }
   }
 
+  /**
+   * Create a usage tracking
+   * @param usageTrackingDto
+   * @param companyId
+   * @returns Promise<UsageTracking>
+   */
   async createUsageTracking(
     usageTrackingDto: CreateUsageTrackingDto,
     companyId: number,
@@ -81,6 +75,11 @@ export class SubscriptionService {
     }
   }
 
+  /**
+   * Get a subscription by company id
+   * @param companyId
+   * @returns Promise<SubscriptionEntity>
+   */
   async getSubscription(companyId: number): Promise<SubscriptionEntity> {
     try {
       const subscription = await this.subscriptionRepository.findOne({
@@ -90,13 +89,12 @@ export class SubscriptionService {
 
       if (!subscription) {
         throw new NotFoundException(
-          'Assinatura não encontrada para a empresa informada.',
+          'Subscription not found for the company informed',
         );
       }
 
       return subscription;
     } catch (error) {
-      // Re-throw NotFoundException to be handled by NestJS
       if (error instanceof NotFoundException) {
         throw error;
       }
@@ -104,6 +102,11 @@ export class SubscriptionService {
     }
   }
 
+  /**
+   * Find an active subscription by company id
+   * @param companyId
+   * @returns Promise<SubscriptionEntity | null>
+   */
   async findActiveByCompanyId(
     companyId: number,
   ): Promise<SubscriptionEntity | null> {
@@ -117,22 +120,33 @@ export class SubscriptionService {
     }
   }
 
+  /**
+   * Check if the company has an active subscription
+   * @param companyId
+   * @returns Promise<boolean>
+   */
   async hasActiveSubscription(companyId: number): Promise<boolean> {
     const subscription = await this.findActiveByCompanyId(companyId);
     return !!subscription && subscription.status === SubscriptionStatus.ACTIVE;
   }
 
+  /**
+   * Check if the usage limit has been reached
+   * @param companyId
+   * @param feature
+   * @returns Promise<boolean>
+   */
   async checkUsageLimit(companyId: number, feature: Feature): Promise<boolean> {
     const subscription = await this.findActiveByCompanyId(companyId);
     if (!subscription) {
-      throw new ForbiddenException('Nenhuma assinatura ativa encontrada');
+      throw new ForbiddenException('No active subscription found');
     }
 
     const usageFeature = subscription.usageTrackings.find(
       (usageTracking) => usageTracking.feature === feature,
     );
     if (!usageFeature) {
-      throw new ForbiddenException(`Feature ${feature} não encontrada`);
+      throw new ForbiddenException(`Feature ${feature} not found`);
     }
 
     if (usageFeature.isUnlimited) {
@@ -140,17 +154,24 @@ export class SubscriptionService {
     }
 
     if (usageFeature.currentUsage >= usageFeature.usageLimit) {
-      throw new ForbiddenException(`Limite de ${feature} excedido`);
+      throw new ForbiddenException(`Usage limit for ${feature} exceeded`);
     }
 
     return true;
   }
 
+  /**
+   * Update the usage of a feature
+   * @param feature
+   * @param companyId
+   * @param isUp
+   * @returns Promise<void>
+   */
   async updateUsage(feature: Feature, companyId: number, isUp: boolean = true) {
     const subscription = await this.findActiveByCompanyId(companyId);
 
     if (!subscription) {
-      throw new BadRequestException('Nenhuma assinatura ativa');
+      throw new BadRequestException('No active subscription');
     }
     try {
       await this.usageTrackingRepository.update(
@@ -170,22 +191,19 @@ export class SubscriptionService {
   /**
    * Start free trial for the company
    * @param companyId
-   * @returns
+   * @returns Promise<SubscriptionEntity>
    */
   async startFreeTrial(companyId: number): Promise<SubscriptionEntity> {
     const freeTrialDto: CreateSubscriptionDto = {
       planType: PlanType.FREE,
-      periodType: PeriodType.MONTHLY,
       status: SubscriptionStatus.ACTIVE,
-      trialStart: new Date(),
-      trialEnd: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7), // 7 days
     };
     const savedSubscriptions = await this.create(freeTrialDto, companyId);
 
-    const createdUsageTrackingAgents = await this.createUsageTracking(
+    const createdUsageTrackingUsers = await this.createUsageTracking(
       {
-        feature: Feature.AGENTS,
-        currentUsage: 0,
+        feature: Feature.USERS,
+        currentUsage: 1,
         usageLimit: 1,
         companyId,
         subscriptionId: savedSubscriptions.id,
@@ -218,7 +236,7 @@ export class SubscriptionService {
     return {
       ...savedSubscriptions,
       usageTrackings: [
-        createdUsageTrackingAgents,
+        createdUsageTrackingUsers,
         createdUsageTrackingTickets,
         createdUsageTrackingIntegrations,
       ],
@@ -226,7 +244,12 @@ export class SubscriptionService {
   }
 
   /**
-   * Change plan
+   * Change plan of the subscription
+   * @param stripePaymentIntentId
+   * @param amount
+   * @param currency
+   * @param subscription
+   * @returns Promise<void>
    */
   async handlePaymentIntentSucceeded(
     stripePaymentIntentId: string,
@@ -245,6 +268,12 @@ export class SubscriptionService {
     await this.paymentRepository.save(payment);
   }
 
+  /**
+   * Create a checkout session
+   * @param companyId
+   * @param createCheckoutSessionDto
+   * @returns Promise<Stripe.Checkout.Session>
+   */
   async createCheckoutSession(
     companyId: number,
     createCheckoutSessionDto: CreateCheckoutSessionDto,
@@ -258,6 +287,94 @@ export class SubscriptionService {
     );
   }
 
+  private async handleSubscriptionCreated(
+    subscription: SubscriptionEntity,
+    event: Stripe.Subscription,
+  ): Promise<SubscriptionEntity> {
+    const productId = event.items.data[0].price.product as string;
+    const quantity = event.items.data[0].quantity || 1;
+
+    this.logger.log(`handleSubscriptionCreated called: productId=${productId}, quantity=${quantity}, companyId=${subscription.companyId}`);
+
+    switch (productId) {
+      case 'prod_SFLn7s9TgvayWC':
+        subscription.planType = PlanType.PROFESSIONAL;
+        
+        // Users: quantity define o limite
+        const usersTracking = subscription.usageTrackings?.find(
+          (tracking) => tracking.feature === Feature.USERS,
+        );
+        if (usersTracking) {
+          usersTracking.usageLimit = quantity;
+        }
+
+        // Tickets: unlimited
+        const ticketsTracking = subscription.usageTrackings?.find(
+          (tracking) => tracking.feature === Feature.TICKETS,
+        );
+        if (ticketsTracking) {
+          ticketsTracking.isUnlimited = true;
+        }
+
+        // Integrations: unlimited
+        const integrationsTracking = subscription.usageTrackings?.find(
+          (tracking) => tracking.feature === Feature.INTEGRATIONS,
+        );
+        if (integrationsTracking) {
+          integrationsTracking.isUnlimited = true;
+        }
+        break;
+
+      case 'prod_S4pWVf0oiJPawZ':
+        subscription.planType = PlanType.ENTERPRISE;
+        
+        // Users: quantity define o limite
+        const usersTrackingEnt = subscription.usageTrackings?.find(
+          (tracking) => tracking.feature === Feature.USERS,
+        );
+        if (usersTrackingEnt) {
+          usersTrackingEnt.usageLimit = quantity;
+        }
+
+        // Tickets: unlimited
+        const ticketsTrackingEnt = subscription.usageTrackings?.find(
+          (tracking) => tracking.feature === Feature.TICKETS,
+        );
+        if (ticketsTrackingEnt) {
+          ticketsTrackingEnt.isUnlimited = true;
+        }
+
+        // Integrations: unlimited
+        const integrationsTrackingEnt = subscription.usageTrackings?.find(
+          (tracking) => tracking.feature === Feature.INTEGRATIONS,
+        );
+        if (integrationsTrackingEnt) {
+          integrationsTrackingEnt.isUnlimited = true;
+        }
+        break;
+    }
+
+    this.logger.log(`Updating planType to: ${subscription.planType}`);
+
+    // Salvar cada usage tracking individualmente
+    for (const tracking of subscription.usageTrackings || []) {
+      await this.usageTrackingRepository.save(tracking);
+      this.logger.log(`Saved tracking: ${tracking.feature}, limit: ${tracking.usageLimit}, unlimited: ${tracking.isUnlimited}`);
+    }
+
+    // Salvar a subscription com as alterações
+    const savedSubscription = await this.subscriptionRepository.save(subscription);
+    this.logger.log(`Subscription saved with planType: ${savedSubscription.planType}`);
+    
+    return savedSubscription;
+  }
+
+  /**
+   * Process buffered events
+   * @param bufferKey
+   * @param eventsBuffer
+   * @returns Promise<void>
+   */
   async processBufferedEvents(
     bufferKey: string,
     eventsBuffer: Map<
@@ -270,52 +387,105 @@ export class SubscriptionService {
     eventsBuffer.delete(bufferKey);
 
     buffer.events.sort((a, b) => {
-      if (
-        a.type === 'customer.subscription.created' &&
-        b.type !== 'customer.subscription.created'
-      ) {
-        return -1;
-      }
-      if (
-        b.type === 'customer.subscription.created' &&
-        a.type !== 'customer.subscription.created'
-      ) {
-        return 1;
-      }
+      // checkout.session.completed sempre primeiro
+      if (a.type === 'checkout.session.completed') return -1;
+      if (b.type === 'checkout.session.completed') return 1;
+
+      // customer.subscription.created em segundo
+      if (a.type === 'customer.subscription.created') return -1;
+      if (b.type === 'customer.subscription.created') return 1;
+
+      // payment_intent.succeeded por último
+      if (a.type === 'payment_intent.succeeded') return 1;
+      if (b.type === 'payment_intent.succeeded') return -1;
+
       return 0;
     });
 
-    let subscription: SubscriptionEntity;
-    buffer.events.forEach(async (event) => {
+    this.logger.log('Events order:', buffer.events.map(e => e.type));
+
+    let subscription: SubscriptionEntity | undefined;
+    for (const event of buffer.events) {
+      this.logger.log(`Processing event: ${event.type}`);
       switch (event.type) {
         case 'payment_intent.succeeded':
-          await this.handlePaymentIntentSucceeded(
-            event.data.object.id,
-            event.data.object.amount,
-            event.data.object.currency,
-            subscription!,
+          if (subscription) {
+            await this.handlePaymentIntentSucceeded(
+              event.data.object.id,
+              event.data.object.amount,
+              event.data.object.currency,
+              subscription,
+            );
+          } else {
+            this.logger.warn(
+              'Skipping payment_intent.succeeded - no subscription found',
+            );
+          }
+          break;
+        case 'checkout.session.completed':
+          this.logger.log(
+            'checkout.session.completed metadata:',
+            event.data.object.metadata,
           );
+          if (event.data.object.metadata?.companyId) {
+            subscription = await this.handleSessionCompleted(
+              event.data.object.metadata.companyId,
+              event.data.object,
+            );
+          } else {
+            this.logger.warn(
+              'checkout.session.completed without companyId metadata',
+            );
+          }
           break;
         case 'customer.subscription.created':
-          subscription = await this.handleSubscriptionCreated(
-            event.data.object.metadata.companyId,
-            event.data.object,
-          );
+          if (subscription) {
+            this.logger.log('Processing customer.subscription.created with existing subscription');
+            subscription = await this.handleSubscriptionCreated(
+              subscription,
+              event.data.object,
+            );
+          } else {
+            // Buscar subscription pelo stripeSubscriptionId
+            this.logger.log(`customer.subscription.created: Searching subscription by stripeSubscriptionId: ${event.data.object.id}`);
+            const foundSubscription = await this.subscriptionRepository.findOne({
+              where: { stripeSubscriptionId: event.data.object.id },
+              relations: ['usageTrackings'],
+            });
+            
+            if (foundSubscription) {
+              this.logger.log(`Found subscription for company: ${foundSubscription.companyId}`);
+              subscription = await this.handleSubscriptionCreated(
+                foundSubscription,
+                event.data.object,
+              );
+            } else {
+              this.logger.warn(`No subscription found with stripeSubscriptionId: ${event.data.object.id}`);
+            }
+          }
           break;
         case 'customer.subscription.deleted':
-          await this.handleSubscriptionDeleted(
-            event.data.object.metadata.companyId,
-          );
+          if (event.data.object.metadata?.companyId) {
+            await this.handleSubscriptionDeleted(
+              event.data.object.metadata.companyId,
+            );
+          }
           break;
         default:
           this.logger.log(`Unhandled event type ${event.type}`);
       }
-    });
+    }
   }
 
-  async handleSubscriptionCreated(
+  /**
+   * Handle session completed
+   * @param companyId
+   * @param event
+   * @returns Promise<SubscriptionEntity>
+   */
+  async handleSessionCompleted(
     companyId: string,
-    event: Stripe.Subscription,
+    event: Stripe.Checkout.Session,
   ): Promise<SubscriptionEntity> {
     let subscription = await this.subscriptionRepository.findOne({
       where: { companyId: Number(companyId) },
@@ -323,86 +493,34 @@ export class SubscriptionService {
     });
 
     if (!subscription) {
-      throw new BadRequestException('Nenhuma assinatura');
+      throw new BadRequestException('No subscription');
     }
 
     subscription = {
       ...subscription,
-      stripeSubscriptionId: event.id,
+      stripeSubscriptionId: event.subscription as string,
       stripeCustomerId: event.customer as string,
-      stripePriceId: event.items.data[0].price.id,
-      stripeProductId: event.items.data[0].price.product as string,
       status: SubscriptionStatus.ACTIVE,
-      currentPeriodStart: new Date(
-        event.items.data[0].current_period_start * 1000,
-      ),
-      currentPeriodEnd: new Date(event.items.data[0].current_period_end * 1000),
-      periodType:
-        event.items.data[0].plan.interval === 'month'
-          ? PeriodType.MONTHLY
-          : PeriodType.YEARLY,
     };
 
-    switch (event.items.data[0].price.product) {
-      case this.PRICE_ID_ESSENTIALS_MONTHLY || this.PRICE_ID_ESSENTIALS_YEARLY:
-        subscription.planType = PlanType.ESSENTIALS;
-        subscription.usageTrackings.forEach((usageTracking) => {
-          if (usageTracking.feature === Feature.AGENTS) {
-            usageTracking.usageLimit = 1;
-          }
-          if (usageTracking.feature === Feature.TICKETS) {
-            usageTracking.usageLimit = 300;
-          }
-          if (usageTracking.feature === Feature.INTEGRATIONS) {
-            usageTracking.usageLimit = 1;
-          }
-          usageTracking.currentUsage = 0;
-          usageTracking.updatedAt = new Date();
-        });
-        break;
-      case this.PRICE_ID_PROFESSIONAL_MONTHLY ||
-        this.PRICE_ID_PROFESSIONAL_YEARLY:
-        subscription.planType = PlanType.PROFESSIONAL;
-        subscription.usageTrackings.forEach((usageTracking) => {
-          if (usageTracking.feature === Feature.AGENTS) {
-            usageTracking.usageLimit = 2;
-          }
-          if (usageTracking.feature === Feature.TICKETS) {
-            usageTracking.usageLimit = 1000;
-          }
-          if (usageTracking.feature === Feature.INTEGRATIONS) {
-            usageTracking.isUnlimited = true;
-          }
-          usageTracking.currentUsage = 0;
-          usageTracking.updatedAt = new Date();
-        });
-        break;
-      case this.PRICE_ID_ENTERPRISE_MONTHLY || this.PRICE_ID_ENTERPRISE_YEARLY:
-        subscription.planType = PlanType.ENTERPRISE;
-        subscription.usageTrackings.forEach((usageTracking) => {
-          if (usageTracking.feature === Feature.AGENTS) {
-            usageTracking.isUnlimited = true;
-          }
-          if (usageTracking.feature === Feature.TICKETS) {
-            usageTracking.usageLimit = event.items.data[0].quantity || 1000;
-          }
-          if (usageTracking.feature === Feature.INTEGRATIONS) {
-            usageTracking.isUnlimited = true;
-          }
-          usageTracking.currentUsage = 0;
-          usageTracking.updatedAt = new Date();
-        });
-        break;
-    }
-
-    return await this.subscriptionRepository.save(subscription);
+    this.logger.log(`Saving subscription with stripeSubscriptionId: ${subscription.stripeSubscriptionId} for companyId: ${subscription.companyId}`);
+    
+    const savedSubscription = await this.subscriptionRepository.save(subscription);
+    this.logger.log(`Subscription saved successfully with id: ${savedSubscription.id}`);
+    
+    return savedSubscription;
   }
 
+  /**
+   * Handle subscription deleted
+   * @param companyId
+   * @returns Promise<void>
+   */
   async handleSubscriptionDeleted(companyId: string): Promise<void> {
     const subscription = await this.findActiveByCompanyId(Number(companyId));
 
     if (!subscription) {
-      throw new BadRequestException('Nenhuma assinatura');
+      throw new BadRequestException('Subscription not found');
     }
 
     try {
@@ -415,6 +533,11 @@ export class SubscriptionService {
     }
   }
 
+  /**
+   * Get subscriptions to expires verification
+   * @description This function is used to get the subscriptions that have expired or will expire in the next 24 hours
+   * @returns Promise<SubscriptionEntity[]>
+   */
   async getSubscriptionToExpiresVerification() {
     const now = new Date();
 
@@ -432,6 +555,12 @@ export class SubscriptionService {
     });
   }
 
+  /**
+   * Handle cron
+   * @description This cron is used to verify if the subscription has expired and update the status to inactive
+   * @example 0 9 * * *
+   * @returns Promise<void>
+   */
   @Cron('0 9 * * *')
   async handleCron() {
     const subscriptions = await this.getSubscriptionToExpiresVerification();

@@ -1,8 +1,8 @@
-import { IsString, IsNotEmpty, IsOptional, IsNumber } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsNumber, IsEnum } from 'class-validator';
 import { PlanType } from '@entities/subscription.entity';
 
 export class CreateCheckoutSessionDto {
-  @IsString()
+  @IsEnum(PlanType)
   @IsNotEmpty()
   planType: PlanType;
 

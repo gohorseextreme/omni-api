@@ -1,6 +1,5 @@
 import { Company } from '@common/entities/company.entity.js';
 import {
-  PeriodType,
   PlanType,
   SubscriptionEntity,
   SubscriptionStatus,
@@ -10,7 +9,6 @@ import { UsageTracking } from '@entities/usage-tracking.entity';
 export class SubscriptionDto implements SubscriptionEntity {
   id: number;
   planType: PlanType;
-  periodType: PeriodType;
   status: SubscriptionStatus;
   stripeSubscriptionId: string;
   stripeCustomerId: string;

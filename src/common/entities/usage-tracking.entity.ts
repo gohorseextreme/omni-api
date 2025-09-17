@@ -13,6 +13,7 @@ export enum Feature {
   TICKETS = 'TICKETS',
   AGENTS = 'AGENTS',
   INTEGRATIONS = 'INTEGRATIONS',
+  USERS = 'USERS',
 }
 
 @Entity('usage_trackings')

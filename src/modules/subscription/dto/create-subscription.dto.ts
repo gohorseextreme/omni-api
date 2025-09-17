@@ -1,6 +1,5 @@
 import { IsString, IsNotEmpty, IsOptional, IsDate } from 'class-validator';
 import {
-  PeriodType,
   PlanType,
   SubscriptionStatus,
 } from '@entities/subscription.entity';
@@ -9,10 +8,6 @@ export class CreateSubscriptionDto {
   @IsString()
   @IsNotEmpty()
   planType: PlanType;
-
-  @IsString()
-  @IsNotEmpty()
-  periodType: PeriodType;
 
   @IsString()
   @IsNotEmpty()

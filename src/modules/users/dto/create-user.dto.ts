@@ -1,4 +1,10 @@
-import { IsString, IsNotEmpty, IsEmail, IsNumber, IsOptional } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsEmail,
+  IsNumber,
+  IsOptional,
+} from 'class-validator';
 import { UserRole } from '@entities/user.entity';
 
 export class CreateUserDto {
@@ -16,27 +22,27 @@ export class CreateUserDto {
 
   @IsString()
   @IsNotEmpty()
-  role: UserRole
+  role: UserRole;
 
   @IsString()
-  @IsNotEmpty()
-  streetName: string
+  @IsOptional()
+  streetName?: string;
 
   @IsString()
-  @IsNotEmpty()
-  streetNumber: string
+  @IsOptional()
+  streetNumber?: string;
 
   @IsString()
-  @IsNotEmpty()
-  city: string
+  @IsOptional()
+  city?: string;
 
   @IsString()
-  @IsNotEmpty()
-  state: string
+  @IsOptional()
+  state?: string;
 
   @IsString()
-  @IsNotEmpty()
-  phone: string
+  @IsOptional()
+  phone?: string;
 
   @IsNumber()
   @IsOptional()

@@ -22,8 +22,8 @@ export enum TicketMessageType {
   VIDEO = 'VIDEO',
   PVT = 'PVT',
   COMMENT = 'COMMENT',
+  REACTION = 'REACTION',
 }
-
 @Entity('ticket_messages')
 export class TicketMessage {
   @PrimaryGeneratedColumn()
@@ -45,6 +45,12 @@ export class TicketMessage {
 
   @Column({ name: 'message_type', nullable: false })
   messageType: TicketMessageType;
+
+  @Column({ name: 'api_id', nullable: true })
+  apiId: string;
+
+  @Column({ name: 'reacting_to', nullable: true })
+  reactingTo: string;
 
   @Column({ name: 'ticket_id' })
   ticketId: number;

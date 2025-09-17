@@ -124,3 +124,68 @@ export class SendPlainTextDto {
   @IsOptional()
   options?: Partial<TextMessageOptionsDto>;
 }
+
+export class ReactionKeyDto {
+  @IsString()
+  @IsNotEmpty()
+  remoteJid: string;
+
+  @IsBoolean()
+  fromMe: boolean;
+
+  @IsString()
+  @IsNotEmpty()
+  id: string;
+}
+
+export class SendReactionDto {
+  @ValidateNested()
+  @Type(() => ReactionKeyDto)
+  key: ReactionKeyDto;
+
+  @IsString()
+  @IsNotEmpty()
+  reaction: string;
+}
+
+export class SendMediaDto {
+  @IsString()
+  @IsNotEmpty()
+  number: string;
+
+  @IsString()
+  @IsNotEmpty()
+  mediatype: string; // image, video, document, audio
+
+  @IsString()
+  @IsNotEmpty()
+  mimetype: string; // image/png, video/mp4, etc.
+
+  @IsString()
+  @IsOptional()
+  caption?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  media: string; // Base64 da mídia
+
+  @IsString()
+  @IsNotEmpty()
+  fileName: string;
+
+  @IsNumber()
+  @IsOptional()
+  delay?: number;
+
+  @IsBoolean()
+  @IsOptional()
+  linkPreview?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  mentionsEveryOne?: boolean;
+
+  @IsString({ each: true })
+  @IsOptional()
+  mentioned?: string[];
+}

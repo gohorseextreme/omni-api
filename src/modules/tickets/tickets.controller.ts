@@ -16,6 +16,7 @@ import { AuthGuard } from '@guards/auth.guard';
 import { CreateAITicketMessageDto } from './dto/create-ai-ticket-message.dto';
 import { ChangeTicketStatusDto } from './dto/change-ticket-status.dto';
 import { SendMessageDto } from './dto/send-message.dto';
+import { SendReactionDto } from './dto/send-reaction.dto';
 import { TransferTicketDto } from './dto/transfer-ticket.dto';
 import { FindAllTicketsDto } from './dto/find-all-tickets.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -61,6 +62,22 @@ export class TicketsController {
       ticketId,
       sendMessageDto,
       req.user,
+    );
+  }
+
+  @UseGuards(AuthGuard)
+  @Post(':ticketId/reactions')
+  async sendReaction(
+    @Param('ticketId') ticketId: number,
+    @Body() sendReactionDto: SendReactionDto,
+    @Request() req,
+  ) {
+    return await this.ticketsService.sendReactionToWhatsapp(
+      ticketId,
+      sendReactionDto.messageApiId,
+      sendReactionDto.reaction,
+      sendReactionDto.customerPhone,
+      req.user.name,
     );
   }
 

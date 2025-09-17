@@ -14,14 +14,8 @@ import { UsageTracking } from './usage-tracking.entity';
 
 export enum PlanType {
   FREE = 'FREE',
-  ESSENTIALS = 'ESSENTIALS',
   PROFESSIONAL = 'PROFESSIONAL',
   ENTERPRISE = 'ENTERPRISE',
-}
-
-export enum PeriodType {
-  MONTHLY = 'MONTHLY',
-  YEARLY = 'YEARLY',
 }
 
 export enum SubscriptionStatus {
@@ -36,9 +30,6 @@ export class SubscriptionEntity {
 
   @Column({ name: 'plan_type' })
   planType: PlanType;
-
-  @Column({ name: 'period_type' })
-  periodType: PeriodType;
 
   @Column()
   status: SubscriptionStatus;

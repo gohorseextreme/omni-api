@@ -3,6 +3,8 @@ import axios from 'axios';
 import {
   CreateInstanceDto,
   SendPlainTextDto,
+  SendReactionDto,
+  SendMediaDto,
   SetWebhookIntanceDto,
 } from '../dto/whatsapp-api-integration.dto';
 import {
@@ -11,6 +13,8 @@ import {
   SetInstanceWebhookResponse,
   ConnectInstanceResponse,
   SendPlainTextResponse,
+  SendReactionResponse,
+  SendMediaResponse,
   LocationMessage,
   WebhookEvents,
   DeleteInstanceResponse,
@@ -359,6 +363,73 @@ export class IntegrationWhatsappService {
       return data;
     } catch (error) {
       console.error('Erro ao obter base64 da mídia:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Envia uma reação para uma mensagem específica
+   * @param sendReactionDto DTO para enviar uma reação
+   * @param instanceName Nome da instância
+   * @param instanceHash Hash da instância
+   * @returns Resposta da API do WhatsApp
+   */
+  async sendReaction(
+    sendReactionDto: SendReactionDto,
+    instanceName: string,
+    instanceHash: string,
+  ): Promise<SendReactionResponse | undefined> {
+    try {
+      const { data } = await axios.post(
+        `${this.whatsappApiUrl}/message/sendReaction/${instanceName}`,
+        sendReactionDto,
+        {
+          headers: {
+            apikey: instanceHash,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+      return data;
+    } catch (error) {
+      console.error('Erro ao enviar reação:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Envia uma mídia (imagem, vídeo, documento, etc.)
+   * @param sendMediaDto DTO para enviar mídia
+   * @param instanceName Nome da instância
+   * @param instanceHash Hash da instância
+   * @returns Resposta da API do WhatsApp
+   */
+  async sendMedia(
+    sendMediaDto: SendMediaDto,
+    instanceName: string,
+    instanceHash: string,
+  ): Promise<SendMediaResponse | undefined> {
+    try {
+      // Log do payload para debug
+      console.log('Payload enviado para sendMedia:', JSON.stringify(sendMediaDto, null, 2));
+      console.log('URL:', `${this.whatsappApiUrl}/message/sendMedia/${instanceName}`);
+      
+      const { data } = await axios.post(
+        `${this.whatsappApiUrl}/message/sendMedia/${instanceName}`,
+        sendMediaDto,
+        {
+          headers: {
+            apikey: instanceHash,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+      return data;
+    } catch (error) {
+      console.error('Erro ao enviar mídia:', error);
+      if (error.response?.data) {
+        console.error('Resposta da API:', JSON.stringify(error.response.data, null, 2));
+      }
       throw error;
     }
   }

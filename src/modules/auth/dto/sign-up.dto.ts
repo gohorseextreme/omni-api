@@ -76,15 +76,15 @@ export class SignUpDto {
   @IsNotEmpty()
   passwordConfirmation: string;
 
-  @IsString()
-  @IsNotEmpty()
-  phone: string;
+  // @IsString()
+  // @IsNotEmpty()
+  // phone: string;
 
-  @ValidateNested()
-  @Type(() => AddressDto)
-  address: AddressDto;
+  // @ValidateNested()
+  // @Type(() => AddressDto)
+  // address: AddressDto;
 
-  @ValidateNested()
-  @Type(() => CompanyDto)
-  company: CompanyDto;
+  // @ValidateNested()
+  // @Type(() => CompanyDto)
+  // company: CompanyDto;
 }

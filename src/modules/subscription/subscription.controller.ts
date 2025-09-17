@@ -1,4 +1,11 @@
-import { Controller, Get, Request, UseGuards, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Request,
+  UseGuards,
+  Post,
+  Body,
+} from '@nestjs/common';
 import { SubscriptionService } from './subscription.service';
 import { AuthGuard } from '@guards/auth.guard';
 import { CreateCheckoutSessionDto } from './dto/create-checkout-session.dto';
@@ -14,11 +21,12 @@ export class SubscriptionController {
   }
 
   @UseGuards(AuthGuard)
-  @Get('checkout-session')
+  @Post('checkout-session')
   async createCheckoutSession(
     @Request() req,
-    @Query() createCheckoutSessionDto: CreateCheckoutSessionDto,
+    @Body() createCheckoutSessionDto: CreateCheckoutSessionDto,
   ) {
+    console.log('createCheckoutSessionDto', req.user);
     return this.subscriptionService.createCheckoutSession(
       req.user.companyId,
       createCheckoutSessionDto,

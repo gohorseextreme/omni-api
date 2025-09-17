@@ -53,15 +53,14 @@ export class AuthService {
       throw new BadRequestException('Usuário já existe com este email');
     }
 
-    // Create the company first
     const company = await this.companiesService.createCompany({
-      name: signUpDto.company.name,
+      // name: signUpDto.company.name,
       email: signUpDto.email,
-      streetName: signUpDto.company.address.streetName,
-      streetNumber: signUpDto.company.address.streetNumber,
-      city: signUpDto.company.address.city,
-      state: signUpDto.company.address.state,
-      phone: signUpDto.company.phone,
+      // streetName: signUpDto.company.address.streetName,
+      // streetNumber: signUpDto.company.address.streetNumber,
+      // city: signUpDto.company.address.city,
+      // state: signUpDto.company.address.state,
+      // phone: signUpDto.company.phone,
     });
 
     // Create the admin user
@@ -72,11 +71,11 @@ export class AuthService {
         email: signUpDto.email,
         password: signUpDto.password,
         role: UserRole.ADMIN,
-        streetName: signUpDto.address.streetName,
-        streetNumber: signUpDto.address.streetNumber,
-        city: signUpDto.address.city,
-        state: signUpDto.address.state,
-        phone: signUpDto.phone,
+        // streetName: signUpDto.address.streetName,
+        // streetNumber: signUpDto.address.streetNumber,
+        // city: signUpDto.address.city,
+        // state: signUpDto.address.state,
+        // phone: signUpDto.phone,
       },
       company.id,
     );
@@ -93,11 +92,11 @@ export class AuthService {
       fields: {
         name: signUpDto.firstName,
         last_name: signUpDto.lastName,
-        company: signUpDto.company.name,
-        z_i_p: signUpDto.address.zipCode,
+        // company: signUpDto.company.name,
+        // z_i_p: signUpDto.address.zipCode,
         trialend: trial.trialEnd,
-        state: signUpDto.address.state,
-        phone: signUpDto.phone,
+        // state: signUpDto.address.state,
+        // phone: signUpDto.phone,
       },
       groups: ['162467480850138283'],
     });

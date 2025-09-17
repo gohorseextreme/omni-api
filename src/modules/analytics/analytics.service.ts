@@ -88,10 +88,9 @@ export class AnalyticsService {
         ),
       },
       averageHumanResolutionTime: {
-        total: averageHumanResolutionTime,
-        previousPeriod: averageHumanResolutionTimePreviousPeriod,
-        difference:
-          averageHumanResolutionTime - averageHumanResolutionTimePreviousPeriod,
+        total: averageHumanResolutionTime, // em minutos arredondado
+        previousPeriod: averageHumanResolutionTimePreviousPeriod, // período anterior em minutos
+        difference: averageHumanResolutionTime - averageHumanResolutionTimePreviousPeriod, // diferença em minutos (+ piorou, - melhorou)
       },
       totalScore,
       quantityOfTicketByChannel: Object.entries(

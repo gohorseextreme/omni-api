@@ -126,6 +126,75 @@ export interface SendPlainTextResponse {
   instanceId: string;
 }
 
+export interface SendReactionResponse {
+  key: Key;
+  message: {
+    reactionMessage: {
+      key: Key;
+      text: string;
+      senderTimestampMs: string;
+    };
+  };
+  messageTimestamp: string;
+  status: string;
+}
+
+export interface SendMediaResponse {
+  key: Key;
+  message: {
+    imageMessage?: {
+      url: string;
+      mimetype: string;
+      caption?: string;
+      fileSha256: string;
+      fileLength: string;
+      height: number;
+      width: number;
+      mediaKey: string;
+      fileEncSha256: string;
+      directPath: string;
+      mediaKeyTimestamp: string;
+      jpegThumbnail: string;
+      contextInfo: Record<string, any>;
+    };
+    videoMessage?: {
+      url: string;
+      mimetype: string;
+      caption?: string;
+      fileSha256: string;
+      fileLength: string;
+      seconds: number;
+      mediaKey: string;
+      fileEncSha256: string;
+      directPath: string;
+      mediaKeyTimestamp: string;
+      jpegThumbnail: string;
+      contextInfo: Record<string, any>;
+    };
+    documentMessage?: {
+      url: string;
+      mimetype: string;
+      title: string;
+      fileSha256: string;
+      fileLength: string;
+      pageCount?: number;
+      mediaKey: string;
+      fileName: string;
+      fileEncSha256: string;
+      directPath: string;
+      mediaKeyTimestamp: string;
+      contactVcard?: boolean;
+      thumbnailDirectPath?: string;
+      thumbnailSha256?: string;
+      thumbnailEncSha256?: string;
+      jpegThumbnail?: string;
+      contextInfo: Record<string, any>;
+    };
+  };
+  messageTimestamp: string;
+  status: string;
+}
+
 // Novo payload de webhook vindo do WhatsApp API (event-based)
 export interface WhatsappApiWebhookEvent {
   event: string; // e.g., 'messages.upsert'

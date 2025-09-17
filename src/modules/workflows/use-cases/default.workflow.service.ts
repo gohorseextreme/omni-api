@@ -33,6 +33,8 @@ export class DefaultWorkflowService {
       senderName,
       senderWhatsappNumber,
       fromMe,
+      apiId,
+      reactingTo,
     } = await this.extractInfo(whatsappApiWebhookEvent);
 
     const customer = await this.findOrCreateCustomer(
@@ -58,6 +60,8 @@ export class DefaultWorkflowService {
       messageType,
       companyId,
       senderName,
+      apiId,
+      reactingTo,
     );
   }
 
@@ -131,10 +135,13 @@ export class DefaultWorkflowService {
     senderName: string;
     senderWhatsappNumber: string;
     fromMe: boolean;
+    apiId: string;
+    reactingTo?: string;
   }> {
     const guestWhatsappNumber =
       whatsappApiWebhookEvent.data.key.remoteJid.split('@')[0];
     let guestMessage = whatsappApiWebhookEvent.data.message.conversation || '';
+    let reactingTo: string | undefined;
 
     const instanceName = whatsappApiWebhookEvent.instance;
 
@@ -146,7 +153,9 @@ export class DefaultWorkflowService {
           ? TicketMessageType.VIDEO
           : whatsappApiWebhookEvent.data.message.ptvMessage
             ? TicketMessageType.PVT
-            : TicketMessageType.TEXT;
+            : whatsappApiWebhookEvent.data.message.reactionMessage
+              ? TicketMessageType.REACTION
+              : TicketMessageType.TEXT;
 
     if (messageType === TicketMessageType.AUDIO) {
       const audioBuffer = await this.getMediaAsBuffer(
@@ -226,11 +235,26 @@ export class DefaultWorkflowService {
       );
 
       guestMessage = videoMessage.caption || result.s3VideoUrl;
+    } else if (messageType === TicketMessageType.REACTION) {
+      const reactionMessage = whatsappApiWebhookEvent.data.message.reactionMessage as {
+        key?: {
+          remoteJid?: string;
+          fromMe?: boolean;
+          id?: string;
+        };
+        text?: string;
+        senderTimestampMs?: string;
+      };
+
+      // Para reações, salvamos o emoji da reação e a informação da mensagem original
+      guestMessage = reactionMessage.text || '';
+      reactingTo = reactionMessage.key?.id;
     }
 
     const senderName = whatsappApiWebhookEvent.data.pushName;
     const senderWhatsappNumber = whatsappApiWebhookEvent.sender.split('@')[0];
     const fromMe = whatsappApiWebhookEvent.data.key.fromMe;
+    const apiId = whatsappApiWebhookEvent.data.key.id;
 
     return {
       guestWhatsappNumber,
@@ -240,6 +264,8 @@ export class DefaultWorkflowService {
       senderName,
       senderWhatsappNumber,
       fromMe,
+      apiId,
+      reactingTo,
     };
   }
 

@@ -5,7 +5,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository, In, FindOptionsWhere, IsNull } from 'typeorm';
+import { Between, Repository, In, FindOptionsWhere, IsNull, Not } from 'typeorm';
 import { IntegrationWhatsappService } from '@modules/integrations/whatsapp/whatsapp.service';
 import {
   Ticket,
@@ -568,9 +568,22 @@ export class TicketsService {
       throw new NotFoundException('Ticket not found');
     }
 
+    // Upload da imagem para S3
     const s3ImageUrl = await this.s3Service.uploadFile(
       file,
       EnumS3Bucket.WHATSAPP_IMAGES,
+    );
+
+    // Converter imagem para base64 para envio via WhatsApp API
+    const imageBase64 = file.buffer.toString('base64');
+    
+    // Enviar via WhatsApp API da Evolution
+    const response = await this.sendImageToWhatsappApi(
+      ticket, 
+      imageBase64, 
+      file.originalname || 'image.jpg',
+      file.mimetype || 'image/jpeg',
+      currentUser?.name
     );
 
     const ticketMessage = this.ticketMessageRepository.create({
@@ -580,9 +593,8 @@ export class TicketsService {
       senderType: TicketMessageSender.USER,
       senderIdentifier: 'OMNIFY',
       messageType: TicketMessageType.IMAGE,
+      apiId: response?.key?.id, // Salvar o ID da API
     });
-
-    await this.sendImageToWhatsapp(ticket, s3ImageUrl, currentUser?.name);
 
     await this.ticketMessageRepository.save(ticketMessage);
     this.chatGateway.emitNewMessage(ticket.companyId, ticketMessage);
@@ -688,7 +700,7 @@ export class TicketsService {
     const where = {
       companyId,
       status: TicketStatus.CLOSED,
-      agentId: IsNull(),
+      agentId: Not(IsNull()), // Tickets COM agente (resolução humana)
       createdAt: Between(startDate, endDate),
     };
 
@@ -700,16 +712,22 @@ export class TicketsService {
       where,
     });
 
-    // Calcular o tempo médio em de resolução de tickets humanos
-    const totalTime = tickets.reduce((acc, ticket) => {
+    if (tickets.length === 0) {
+      return 0;
+    }
+
+    // Calcular o tempo médio de resolução de tickets humanos em minutos
+    const totalTimeMs = tickets.reduce((acc, ticket) => {
       if (ticket.closedAt && ticket.createdAt) {
-        const time = ticket.closedAt.getTime() - ticket.createdAt.getTime();
-        return acc + time;
+        const timeMs = ticket.closedAt.getTime() - ticket.createdAt.getTime();
+        return acc + timeMs;
       }
       return acc;
     }, 0);
 
-    return totalTime / tickets.length;
+    // Converter de milissegundos para minutos e arredondar
+    const averageTimeMinutes = totalTimeMs / tickets.length / (1000 * 60);
+    return Math.round(averageTimeMinutes);
   }
 
   /**
@@ -1320,6 +1338,8 @@ export class TicketsService {
    * @param sender Tipo de remetente
    * @param senderName Nome do remetente
    * @param messageType Tipo de mensagem
+   * @param apiId ID da mensagem na API externa
+   * @param reactingTo ID da mensagem que está sendo reagida (para reações)
    */
   async createNewMessage(
     senderIdentifier: string,
@@ -1329,6 +1349,8 @@ export class TicketsService {
     messageType: TicketMessageType,
     companyId: number,
     senderName?: string,
+    apiId?: string,
+    reactingTo?: string,
   ) {
     const ticketMessage = this.ticketMessageRepository.create({
       senderIdentifier,
@@ -1337,6 +1359,8 @@ export class TicketsService {
       senderName,
       senderType,
       messageType,
+      apiId,
+      reactingTo,
     });
     await this.ticketMessageRepository.save(ticketMessage);
 
@@ -1349,6 +1373,7 @@ export class TicketsService {
       senderType,
       senderName: senderName || null,
       senderIdentifier,
+      apiId,
     });
     return ticketMessage;
   }
@@ -1625,59 +1650,60 @@ export class TicketsService {
     }
   }
 
-  private async sendImageToWhatsapp(
+  /**
+   * Envia uma imagem via WhatsApp API (Evolution API)
+   * @param ticket Ticket
+   * @param imageBase64 Imagem em base64
+   * @param fileName Nome do arquivo
+   * @param mimeType Tipo MIME da imagem
+   * @param senderName Nome do remetente
+   * @returns Resposta da API
+   */
+  private async sendImageToWhatsappApi(
     ticket: Ticket,
-    imageUrl: string,
+    imageBase64: string,
+    fileName: string,
+    mimeType: string,
     senderName?: string,
   ) {
-    const whatsappPayload: {
-      messaging_product: 'whatsapp';
-      to: string;
-      type: 'image';
-      image: { link: string; caption?: string };
-    } = {
-      messaging_product: 'whatsapp',
-      to: ticket.customer.phone,
-      type: 'image',
-      image: {
-        link: imageUrl,
-      },
-    };
-
-    if (senderName) {
-      whatsappPayload.image.caption = `*${senderName}*`;
-    }
-
     try {
       const integration =
         await this.integrationsService.findActiveIntegrationByCompanyIdAndType(
           ticket.companyId,
-          IntegrationType.WHATSAPP,
+          IntegrationType.WHATSAPP_API,
         );
-      const integrationConfig = integration?.config as {
-        access_token: string;
-        waba_id: string;
-        phoneNumbers: { data: { id: string }[] };
-      };
+      const integrationConfig = integration?.config as CreateInstanceResponse;
 
-      await lastValueFrom(
-        this.httpService.post(
-          `https://graph.facebook.com/v22.0/${integrationConfig.phoneNumbers.data[0].id}/messages`,
-          whatsappPayload,
-          {
-            headers: {
-              Authorization: `Bearer ${process.env.META_ACESS_TOKEN}`,
-              'Content-Type': 'application/json',
-            },
-          },
-        ),
+      if (!integration) {
+        throw new NotFoundException('Integration not found');
+      }
+
+      let caption: string | undefined;
+      if (senderName) {
+        caption = `*${senderName}*`;
+      }
+
+      const response = await this.whatsappService.sendMedia(
+        {
+          number: ticket.customer.phone,
+          mediatype: 'image',
+          mimetype: mimeType,
+          caption,
+          media: imageBase64,
+          fileName,
+          delay: 1000,
+        },
+        integrationConfig.instance.instanceName,
+        integrationConfig.hash,
       );
+
+      return response;
     } catch (error) {
       console.error(
-        'Erro ao enviar mensagem para WhatsApp:',
+        'Erro ao enviar imagem para WhatsApp:',
         error.response?.data || error.message,
       );
-      throw new Error('Falha ao enviar mensagem pelo WhatsApp.');
+      throw new Error('Falha ao enviar imagem pelo WhatsApp.');
     }
   }
 
@@ -1724,6 +1750,73 @@ export class TicketsService {
         error.response?.data || error.message,
       );
       throw new Error('Falha ao enviar mensagem pelo WhatsApp.');
+    }
+  }
+
+  /**
+   * Envia uma reação para uma mensagem específica no WhatsApp
+   * @param ticketId ID do ticket
+   * @param messageApiId ID da mensagem na API do WhatsApp (apiId)
+   * @param reaction Emoji da reação
+   * @param customerPhone Telefone do cliente
+   * @param senderName Nome do remetente
+   */
+  async sendReactionToWhatsapp(
+    ticketId: number,
+    messageApiId: string,
+    reaction: string,
+    customerPhone: string,
+    senderName?: string,
+  ) {
+    try {
+      const ticket = await this.ticketRepository.findOneBy({ id: ticketId });
+      
+      if (!ticket) {
+        throw new NotFoundException('Ticket not found');
+      }
+
+      const integration =
+        await this.integrationsService.findActiveIntegrationByCompanyIdAndType(
+          ticket.companyId,
+          IntegrationType.WHATSAPP_API,
+        );
+      const integrationConfig = integration?.config as CreateInstanceResponse;
+
+      if (!integration) {
+        throw new NotFoundException('Integration not found');
+      }
+
+      await this.whatsappService.sendReaction(
+        {
+          key: {
+            remoteJid: `${customerPhone}@s.whatsapp.net`,
+            fromMe: true,
+            id: messageApiId,
+          },
+          reaction: reaction,
+        },
+        integrationConfig.instance.instanceName,
+        integrationConfig.hash,
+      );
+
+      // Salvar a reação como uma mensagem no banco
+      await this.createNewMessage(
+        customerPhone,
+        ticketId,
+        reaction,
+        TicketMessageSender.USER,
+        TicketMessageType.REACTION,
+        ticket.companyId,
+        senderName,
+        undefined, // apiId será definido pela resposta da API
+        messageApiId, // reactingTo - ID da mensagem que foi reagida
+      );
+    } catch (error) {
+      console.error(
+        'Erro ao enviar reação para WhatsApp:',
+        error.response?.data || error.message,
+      );
+      throw new Error('Falha ao enviar reação pelo WhatsApp.');
     }
   }
 
@@ -1972,9 +2065,18 @@ Se precisar de mais alguma coisa, estaremos aqui para ajudar!`;
     });
 
     try {
+      if (customerId) {
+        const customer = await this.customersService.findOneById(
+          customerId.toString(),
+        );
+        if (customer) {
+          ticket.customer = customer;
+        }
+      }
       await this.ticketRepository.save(ticket);
       await this.subscriptionService.updateUsage(Feature.TICKETS, companyId);
-      this.chatGateway.emitNewTicket({ ...ticket });
+      console.log('emitNewTicket', { ...ticket, customer: ticket.customer });
+      this.chatGateway.emitNewTicket({ ...ticket, customer: ticket.customer });
       this.eventEmitter.emit('ticket.created', {
         ticketId: ticket.id,
         companyId: ticket.companyId,

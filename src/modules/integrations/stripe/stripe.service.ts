@@ -1,3 +1,4 @@
+import { PlanType } from '@entities/subscription.entity';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import Stripe from 'stripe';
 
@@ -51,7 +52,7 @@ export class StripeService {
         mode: 'subscription',
         line_items: [
           {
-            price,
+            price: this.getPriceId(price as PlanType),
             quantity,
           },
         ],
@@ -61,6 +62,15 @@ export class StripeService {
       });
     } catch (error) {
       throw new InternalServerErrorException(error.message);
+    }
+  }
+
+  private getPriceId(planType: PlanType) {
+    switch (planType) {
+      case PlanType.PROFESSIONAL:
+        return 'price_1S8CQ8RqvquqXQlpoWxeCqp7';
+      case PlanType.ENTERPRISE:
+        return 'price_1S8FP3RqvquqXQlpK1Vofnc0';
     }
   }
 }

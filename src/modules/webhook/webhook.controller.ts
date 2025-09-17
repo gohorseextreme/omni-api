@@ -24,7 +24,7 @@ export class WebhookController {
     string,
     { events: Stripe.Event[]; timer: NodeJS.Timeout }
   > = new Map();
-  private readonly BUFFER_TIMEOUT = 5000;
+  private readonly BUFFER_TIMEOUT = 10000; // Aumentar para 10 segundos
 
   constructor(
     private readonly ticketsService: TicketsService,
@@ -84,13 +84,20 @@ export class WebhookController {
     @Body() body: any,
   ) {
     const payload = body.toString('utf8');
-
     const stripeEvent = await this.stripeService.handleWebhook(
       signature,
       payload,
     );
 
-    const bufferKey = `${signature}`;
+    // Usar customer_id como chave comum para agrupar eventos relacionados
+    let bufferKey = stripeEvent.request?.idempotency_key || signature;
+    
+    // Se o evento tem customer_id, usar ele como chave para agrupar todos os eventos relacionados
+    if ('customer' in stripeEvent.data.object && stripeEvent.data.object.customer) {
+      bufferKey = `customer-${stripeEvent.data.object.customer}`;
+    }
+    
+    console.log(`Event ${stripeEvent.type} using bufferKey: ${bufferKey}`);
 
     if (this.eventsBuffer.has(bufferKey)) {
       const buffer = this.eventsBuffer.get(bufferKey);
