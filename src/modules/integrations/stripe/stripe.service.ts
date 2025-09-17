@@ -29,7 +29,7 @@ export class StripeService {
 
   async handleWebhook(signature: string, payload: Buffer) {
     try {
-      // You should configure a webhook endpoint secret in your .env file
+      // You should configure a webhook endpoint secret in your .env fil
       const secret = process.env.STRIPE_WEBHOOK_SECRET;
       return this.stripe.webhooks.constructEvent(
         payload,
