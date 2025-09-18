@@ -5,7 +5,14 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository, In, FindOptionsWhere, IsNull, Not } from 'typeorm';
+import {
+  Between,
+  Repository,
+  In,
+  FindOptionsWhere,
+  IsNull,
+  Not,
+} from 'typeorm';
 import { IntegrationWhatsappService } from '@modules/integrations/whatsapp/whatsapp.service';
 import {
   Ticket,
@@ -523,7 +530,6 @@ export class TicketsService {
     sendMessageDto: SendMessageDto,
     currentUser: User,
   ): Promise<TicketMessage> {
-    console.log('currentUser', currentUser);
     const ticket = await this.ticketRepository.findOne({
       where: { id: ticketId },
       relations: ['customer', 'agent'],
@@ -533,25 +539,30 @@ export class TicketsService {
       throw new NotFoundException('Ticket not found');
     }
 
-    const ticketMessage = this.ticketMessageRepository.create({
+    const ticketMessage = {
       message: sendMessageDto.message,
       senderName: currentUser?.name || undefined,
       ticketId,
       senderType: TicketMessageSender.USER,
       senderIdentifier: 'OMNIFY',
       messageType: TicketMessageType.TEXT,
-    });
+      apiId: undefined as string | undefined,
+    };
 
-    await this.sendMessageToWhatsapp(
+    const whatsappApiResponse = await this.sendMessageToWhatsapp(
       ticket,
       sendMessageDto.message,
       currentUser?.name || undefined,
     );
 
-    await this.ticketMessageRepository.save(ticketMessage);
-    this.chatGateway.emitNewMessage(ticket.companyId, ticketMessage);
+    ticketMessage.apiId = whatsappApiResponse?.key?.id;
 
-    return ticketMessage;
+    const ticketMessageEntity =
+      this.ticketMessageRepository.create(ticketMessage);
+    await this.ticketMessageRepository.save(ticketMessageEntity);
+    this.chatGateway.emitNewMessage(ticket.companyId, ticketMessageEntity);
+
+    return ticketMessageEntity;
   }
 
   async sendImageMessage(
@@ -576,14 +587,14 @@ export class TicketsService {
 
     // Converter imagem para base64 para envio via WhatsApp API
     const imageBase64 = file.buffer.toString('base64');
-    
+
     // Enviar via WhatsApp API da Evolution
     const response = await this.sendImageToWhatsappApi(
-      ticket, 
-      imageBase64, 
+      ticket,
+      imageBase64,
       file.originalname || 'image.jpg',
       file.mimetype || 'image/jpeg',
-      currentUser?.name
+      currentUser?.name,
     );
 
     const ticketMessage = this.ticketMessageRepository.create({
@@ -1109,11 +1120,11 @@ export class TicketsService {
     fileName: string,
   ): Promise<{ s3AudioUrl: string }> {
     try {
-      console.log('Processing audio buffer:', { 
-        bufferSize: audioBuffer.length, 
-        fileName 
+      console.log('Processing audio buffer:', {
+        bufferSize: audioBuffer.length,
+        fileName,
       });
-      
+
       // 1. Salvar no S3
       const s3AudioUrl = await this.s3Service.uploadAudioFile(
         audioBuffer,
@@ -1141,12 +1152,12 @@ export class TicketsService {
     mimetype: string,
   ): Promise<{ s3ImageUrl: string }> {
     try {
-      console.log('Processing image buffer:', { 
-        bufferSize: imageBuffer.length, 
+      console.log('Processing image buffer:', {
+        bufferSize: imageBuffer.length,
         fileName,
-        mimetype 
+        mimetype,
       });
-      
+
       // 1. Criar UploadFileDto
       const uploadFile: UploadFileDto = {
         originalname: fileName,
@@ -1182,12 +1193,12 @@ export class TicketsService {
     mimetype: string,
   ): Promise<{ s3VideoUrl: string }> {
     try {
-      console.log('Processing video buffer:', { 
-        bufferSize: videoBuffer.length, 
+      console.log('Processing video buffer:', {
+        bufferSize: videoBuffer.length,
         fileName,
-        mimetype 
+        mimetype,
       });
-      
+
       // 1. Criar UploadFileDto
       const uploadFile: UploadFileDto = {
         originalname: fileName,
@@ -1720,7 +1731,7 @@ export class TicketsService {
   ) {
     let messageFormatted: string;
     if (senderName) {
-      messageFormatted = `*${senderName}*\n\n${message}`;
+      messageFormatted = `*${senderName}*\n${message}`;
     } else {
       messageFormatted = message;
     }
@@ -1736,7 +1747,7 @@ export class TicketsService {
         throw new NotFoundException('Integration not found');
       }
 
-      await this.whatsappService.sendPlainText(
+      return await this.whatsappService.sendPlainText(
         {
           number: ticket.customer.phone,
           text: messageFormatted,
@@ -1770,7 +1781,7 @@ export class TicketsService {
   ) {
     try {
       const ticket = await this.ticketRepository.findOneBy({ id: ticketId });
-      
+
       if (!ticket) {
         throw new NotFoundException('Ticket not found');
       }
@@ -2075,13 +2086,13 @@ Se precisar de mais alguma coisa, estaremos aqui para ajudar!`;
       }
       await this.ticketRepository.save(ticket);
       await this.subscriptionService.updateUsage(Feature.TICKETS, companyId);
-      console.log('emitNewTicket', { ...ticket, customer: ticket.customer });
-      this.chatGateway.emitNewTicket({ ...ticket, customer: ticket.customer });
-      this.eventEmitter.emit('ticket.created', {
-        ticketId: ticket.id,
-        companyId: ticket.companyId,
-        customerId: ticket.customerId,
-      });
+      // console.log('emitNewTicket', { ...ticket, customer: ticket.customer });
+      // this.chatGateway.emitNewTicket({ ...ticket, customer: ticket.customer });
+      // this.eventEmitter.emit('ticket.created', {
+      //   ticketId: ticket.id,
+      //   companyId: ticket.companyId,
+      //   customerId: ticket.customerId,
+      // });
       return ticket;
     } catch (error) {
       console.error('Erro ao criar ticket:', error);

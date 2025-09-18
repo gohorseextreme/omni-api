@@ -183,6 +183,7 @@ export class IntegrationsService {
 
       const integrationCreated = this.integrationRepository.create({
         type: IntegrationType.WHATSAPP_API,
+        identifier: createInstanceDto.number,
         companyId: currentUser.companyId,
         config: wppApiResponse,
         active: true,

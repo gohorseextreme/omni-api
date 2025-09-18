@@ -215,7 +215,7 @@ export class SubscriptionService {
       {
         feature: Feature.TICKETS,
         currentUsage: 0,
-        usageLimit: 300,
+        usageLimit: 100,
         companyId,
         subscriptionId: savedSubscriptions.id,
       },
