@@ -152,7 +152,8 @@ export class AuthService {
       areaId: user.areaId,
       companyId: user.companyId,
       company: user.company,
-    } as User;
+      subscription: user.company.subscription,
+    };
     return {
       access_token: await this.jwtService.signAsync(payload),
     };

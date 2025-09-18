@@ -36,6 +36,8 @@ export class DefaultWorkflowService {
       apiId,
       reactingTo,
     } = await this.extractInfo(whatsappApiWebhookEvent);
+    
+    console.log('whatsappApiWebhookEvent', whatsappApiWebhookEvent);
 
     const customer = await this.findOrCreateCustomer(
       guestWhatsappNumber,
@@ -52,11 +54,12 @@ export class DefaultWorkflowService {
       customer?.id || undefined,
     );
 
+    if (fromMe) return;
     return await this.ticketsService.createNewMessage(
-      fromMe ? senderWhatsappNumber : guestWhatsappNumber,
+      guestWhatsappNumber,
       ticket.id,
       guestMessage,
-      !fromMe ? TicketMessageSender.CUSTOMER : TicketMessageSender.USER,
+      TicketMessageSender.CUSTOMER,
       messageType,
       companyId,
       senderName,
@@ -197,7 +200,8 @@ export class DefaultWorkflowService {
         instanceName,
       );
 
-      const videoMessage = whatsappApiWebhookEvent.data.message.videoMessage as {
+      const videoMessage = whatsappApiWebhookEvent.data.message
+        .videoMessage as {
         mimetype?: string;
         caption?: string;
       };
@@ -236,7 +240,8 @@ export class DefaultWorkflowService {
 
       guestMessage = videoMessage.caption || result.s3VideoUrl;
     } else if (messageType === TicketMessageType.REACTION) {
-      const reactionMessage = whatsappApiWebhookEvent.data.message.reactionMessage as {
+      const reactionMessage = whatsappApiWebhookEvent.data.message
+        .reactionMessage as {
         key?: {
           remoteJid?: string;
           fromMe?: boolean;
