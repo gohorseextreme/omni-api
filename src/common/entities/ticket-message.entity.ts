@@ -13,6 +13,7 @@ export enum TicketMessageSender {
   USER = 'USER',
   CUSTOMER = 'CUSTOMER',
   OMNIFY = 'OMNIFY',
+  SUGGESTION = 'SUGGESTION',
 }
 
 export enum TicketMessageType {
@@ -45,6 +46,9 @@ export class TicketMessage {
 
   @Column({ name: 'message_type', nullable: false })
   messageType: TicketMessageType;
+
+  @Column({ name: 'caption', nullable: true })
+  guestCaption: string;
 
   @Column({ name: 'api_id', nullable: true })
   apiId: string;

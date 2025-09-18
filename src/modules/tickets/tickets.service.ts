@@ -33,7 +33,10 @@ import { HttpService } from '@nestjs/axios';
 import { lastValueFrom } from 'rxjs';
 import { CreateAITicketMessageDto } from './dto/create-ai-ticket-message.dto';
 import { AgentsService } from '@modules/agents/agents.service';
-import { ChatGateway } from '@gateway/chat.gateway';
+import {
+  ChatGateway,
+  TicketMessageWithSuggestions,
+} from '@gateway/chat.gateway';
 import { ChangeTicketStatusDto } from './dto/change-ticket-status.dto';
 import { User, UserRole } from '@entities/user.entity';
 import { UsersService } from '@modules/users/users.service';
@@ -58,6 +61,7 @@ import { S3Service } from '@config/s3.service';
 import { EnumS3Bucket } from '@constants/enum-aws.const';
 import { CreateInstanceResponse } from '@utils/types/whatsapp-api.types';
 import { CreateTicketDto } from './dto/create-ticket.dto';
+import { OpenAISDKService } from '@modules/integrations/openai/openai-sdk.service';
 
 interface MessageData {
   content: string;
@@ -104,6 +108,7 @@ export class TicketsService {
     private readonly integrationsService: IntegrationsService,
     private readonly subscriptionService: SubscriptionService,
     private readonly whatsappService: IntegrationWhatsappService,
+    private readonly openaiService: OpenAISDKService,
   ) {}
 
   /**
@@ -306,8 +311,8 @@ export class TicketsService {
 
     if (currentUser.role === UserRole.USER) {
       queryBuilder.andWhere(
-        '(ticket.userId = :currentUserId OR ticket.userId IS NULL) AND ticket.areaId = :areaId',
-        { currentUserId: currentUser.id || 0, areaId: currentUser.areaId },
+        'ticket.userId = :currentUserId AND ticket.areaId IS NULL AND ticket.agentId IS NULL',
+        { currentUserId: currentUser.id },
       );
     } else if (currentUser.role === UserRole.MANAGER) {
       if (currentUser.areaId && currentUser.id) {
@@ -532,7 +537,7 @@ export class TicketsService {
   ): Promise<TicketMessage> {
     const ticket = await this.ticketRepository.findOne({
       where: { id: ticketId },
-      relations: ['customer', 'agent'],
+      relations: ['customer', 'agent', 'ticketMessages'],
     });
 
     if (!ticket) {
@@ -560,7 +565,38 @@ export class TicketsService {
     const ticketMessageEntity =
       this.ticketMessageRepository.create(ticketMessage);
     await this.ticketMessageRepository.save(ticketMessageEntity);
-    this.chatGateway.emitNewMessage(ticket.companyId, ticketMessageEntity);
+
+    const suggestions = await this.openaiService.generateSuggestions(ticket.ticketMessages);
+    console.log('suggestions', suggestions);
+
+    // Processar sugestões para incluir junto com a mensagem
+    let processedSuggestions: string[] = [];
+    if (suggestions) {
+      const suggestionLines = suggestions
+        .split('\n')
+        .filter((line) => line.trim());
+      const suggestionPattern = /^\d+\.\s*(.+)$/;
+
+      processedSuggestions = suggestionLines
+        .map((line) => {
+          const match = line.match(suggestionPattern);
+          return match && match[1] ? match[1].trim() : null;
+        })
+        .filter((suggestion) => suggestion !== null) as string[];
+    }
+
+    // Adicionar sugestões ao objeto da mensagem
+    const messageWithSuggestions = {
+      ...ticketMessage,
+      suggestions: processedSuggestions,
+    };
+
+    console.log('messageWithSuggestions', messageWithSuggestions);
+
+    this.chatGateway.emitNewMessage(
+      ticket.companyId,
+      messageWithSuggestions as TicketMessageWithSuggestions,
+    );
 
     return ticketMessageEntity;
   }
@@ -1351,6 +1387,7 @@ export class TicketsService {
    * @param messageType Tipo de mensagem
    * @param apiId ID da mensagem na API externa
    * @param reactingTo ID da mensagem que está sendo reagida (para reações)
+   * @param guestCaption Legenda da mensagem
    */
   async createNewMessage(
     senderIdentifier: string,
@@ -1362,6 +1399,8 @@ export class TicketsService {
     senderName?: string,
     apiId?: string,
     reactingTo?: string,
+    guestCaption?: string,
+    messages: TicketMessage[] = [],
   ) {
     const ticketMessage = this.ticketMessageRepository.create({
       senderIdentifier,
@@ -1372,10 +1411,40 @@ export class TicketsService {
       messageType,
       apiId,
       reactingTo,
+      guestCaption,
     });
     await this.ticketMessageRepository.save(ticketMessage);
+    const suggestions = await this.openaiService.generateSuggestions(messages);
+    console.log('suggestions', suggestions);
 
-    this.chatGateway.emitNewMessage(companyId, ticketMessage);
+    // Processar sugestões para incluir junto com a mensagem
+    let processedSuggestions: string[] = [];
+    if (suggestions) {
+      const suggestionLines = suggestions
+        .split('\n')
+        .filter((line) => line.trim());
+      const suggestionPattern = /^\d+\.\s*(.+)$/;
+
+      processedSuggestions = suggestionLines
+        .map((line) => {
+          const match = line.match(suggestionPattern);
+          return match && match[1] ? match[1].trim() : null;
+        })
+        .filter((suggestion) => suggestion !== null) as string[];
+    }
+
+    // Adicionar sugestões ao objeto da mensagem
+    const messageWithSuggestions = {
+      ...ticketMessage,
+      suggestions: processedSuggestions,
+    };
+
+    console.log('messageWithSuggestions', messageWithSuggestions);
+
+    this.chatGateway.emitNewMessage(
+      companyId,
+      messageWithSuggestions as TicketMessageWithSuggestions,
+    );
     this.eventEmitter.emit('ticket.message.created', {
       ticketId: ticketId,
       companyId: companyId,

@@ -35,9 +35,13 @@ export class DefaultWorkflowService {
       fromMe,
       apiId,
       reactingTo,
+      guestCaption,
     } = await this.extractInfo(whatsappApiWebhookEvent);
-    
-    console.log('whatsappApiWebhookEvent', whatsappApiWebhookEvent);
+
+    console.log(
+      'whatsappApiWebhookEvent',
+      JSON.stringify(whatsappApiWebhookEvent, null, 2),
+    );
 
     const customer = await this.findOrCreateCustomer(
       guestWhatsappNumber,
@@ -54,17 +58,18 @@ export class DefaultWorkflowService {
       customer?.id || undefined,
     );
 
-    if (fromMe) return;
     return await this.ticketsService.createNewMessage(
-      guestWhatsappNumber,
+      fromMe ? senderWhatsappNumber : guestWhatsappNumber,
       ticket.id,
       guestMessage,
-      TicketMessageSender.CUSTOMER,
+      !fromMe ? TicketMessageSender.CUSTOMER : TicketMessageSender.USER,
       messageType,
       companyId,
       senderName,
       apiId,
       reactingTo,
+      guestCaption,
+      ticket.ticketMessages,
     );
   }
 
@@ -140,11 +145,13 @@ export class DefaultWorkflowService {
     fromMe: boolean;
     apiId: string;
     reactingTo?: string;
+    guestCaption?: string;
   }> {
     const guestWhatsappNumber =
       whatsappApiWebhookEvent.data.key.remoteJid.split('@')[0];
     let guestMessage = whatsappApiWebhookEvent.data.message.conversation || '';
     let reactingTo: string | undefined;
+    let guestCaption: string | undefined;
 
     const instanceName = whatsappApiWebhookEvent.instance;
 
@@ -193,7 +200,10 @@ export class DefaultWorkflowService {
         imageMessage.mimetype || 'image/jpeg',
       );
 
-      guestMessage = imageMessage.caption || result.s3ImageUrl;
+      if (imageMessage.caption) {
+        guestCaption = imageMessage.caption;
+      }
+      guestMessage = result.s3ImageUrl;
     } else if (messageType === TicketMessageType.VIDEO) {
       const videoBuffer = await this.getMediaAsBuffer(
         whatsappApiWebhookEvent.data.key.id,
@@ -271,6 +281,7 @@ export class DefaultWorkflowService {
       fromMe,
       apiId,
       reactingTo,
+      guestCaption,
     };
   }
 

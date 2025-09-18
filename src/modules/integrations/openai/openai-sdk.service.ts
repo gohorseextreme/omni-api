@@ -1,3 +1,4 @@
+import { TicketMessage, TicketMessageSender } from '@entities/ticket-message.entity';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
@@ -106,7 +107,6 @@ export class OpenAISDKService {
       return await this.generateChat({
         messages,
         model: request.model || 'gpt-4o-mini',
-        temperature: request.temperature || 0.7,
         maxTokens: request.maxTokens,
       });
     } catch (error) {
@@ -252,5 +252,74 @@ export class OpenAISDKService {
     return response.data
       .map((doc) => doc.content.map((content) => content.text))
       .flat();
+  }
+
+  /**
+   * Gerar sugestões para uma mensagem
+   * @param ticketMessage - A mensagem do ticket
+   * @returns As sugestões
+   */
+  async generateSuggestions(ticketMessage: TicketMessage[]): Promise<string> {
+    const hasConversationHistory = ticketMessage && ticketMessage.length > 0;
+    
+    let prompt: string;
+    
+    if (hasConversationHistory) {
+      const conversationHistory = ticketMessage
+        .map((message) => {
+          const isFromCustomer = message.senderType === TicketMessageSender.CUSTOMER;
+          const sender = isFromCustomer ? 'Cliente' : 'Atendente';
+          return `${sender}: ${message.message}`;
+        })
+        .join('\n');
+
+      prompt = `Você é um assistente especializado em atendimento ao cliente. Analise o histórico completo da conversa abaixo e gere EXATAMENTE 3 sugestões de respostas que o ATENDENTE deve enviar para o CLIENTE.
+
+IMPORTANTE: As sugestões são sempre para o ATENDENTE responder, NUNCA para o cliente!
+
+HISTÓRICO DA CONVERSA:
+${conversationHistory}
+
+INSTRUÇÕES:
+- Gere EXATAMENTE 3 sugestões numeradas (1., 2., 3.)
+- As sugestões são mensagens que o ATENDENTE enviará para o CLIENTE
+- Mantenha um tom profissional, cordial e empático do ponto de vista do atendente
+- Considere o que o cliente disse por último para dar continuidade natural
+- Se houver uma pergunta do cliente, pelo menos uma sugestão deve responder diretamente
+- Varie o tipo de resposta: uma mais direta, uma mais detalhada, uma mais empática
+- Cada sugestão deve ter entre 15 a 50 palavras
+- Use português brasileiro
+- Escreva sempre na primeira pessoa do atendente (eu/nós) se dirigindo ao cliente (você)
+
+FORMATO DE RESPOSTA:
+1. [primeira sugestão]
+2. [segunda sugestão] 
+3. [terceira sugestão]`;
+
+    } else {
+      prompt = `Você é um assistente especializado em atendimento ao cliente. O atendimento está INICIANDO AGORA (sem mensagens anteriores). Gere EXATAMENTE 3 sugestões de mensagens de abertura/boas-vindas que o ATENDENTE deve enviar para o CLIENTE.
+
+IMPORTANTE: As sugestões são sempre para o ATENDENTE enviar, NUNCA para o cliente!
+
+INSTRUÇÕES:
+- Gere EXATAMENTE 3 sugestões numeradas (1., 2., 3.)
+- As sugestões são mensagens de abertura/boas-vindas que o ATENDENTE enviará para o CLIENTE
+- Mantenha um tom profissional, cordial e acolhedor do ponto de vista do atendente
+- Varie o estilo: uma mais formal, uma mais calorosa, uma mais prática
+- Cada sugestão deve convidar o cliente a explicar sua necessidade
+- Cada sugestão deve ter entre 15 a 40 palavras
+- Use português brasileiro
+- Escreva sempre na primeira pessoa do atendente (eu/nós) se dirigindo ao cliente (você)
+
+FORMATO DE RESPOSTA:
+1. [primeira sugestão]
+2. [segunda sugestão]
+3. [terceira sugestão]`;
+    }
+
+    return await this.generateText({
+      prompt,
+      model: 'gpt-5-mini-2025-08-07',
+    });
   }
 }

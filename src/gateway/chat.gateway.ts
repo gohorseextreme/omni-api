@@ -8,6 +8,10 @@ import {
 import { Server, Socket } from 'socket.io';
 import { TicketMessage } from '@entities/ticket-message.entity';
 import { Ticket } from '@entities/ticket.entity';
+
+export interface TicketMessageWithSuggestions extends TicketMessage {
+  suggestions?: string[];
+}
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 
@@ -55,7 +59,7 @@ export class ChatGateway
     console.log('Client disconnected:', client.id);
   }
 
-  emitNewMessage(companyId: number, message: TicketMessage) {
+  emitNewMessage(companyId: number, message: TicketMessage | TicketMessageWithSuggestions) {
     this.server.to(this.getCompanyRoom(companyId)).emit('new_message', message);
   }
 
