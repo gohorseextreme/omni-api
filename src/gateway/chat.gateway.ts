@@ -81,4 +81,12 @@ export class ChatGateway
     const { companyId, ...rest } = update;
     this.server.to(this.getCompanyRoom(companyId)).emit('ticket_updated', rest);
   }
+
+  emitSuggestions(companyId: number, data: {
+    ticketId: number;
+    messageId: number;
+    suggestions: string[];
+  }) {
+    this.server.to(this.getCompanyRoom(companyId)).emit('suggestions', data);
+  }
 }

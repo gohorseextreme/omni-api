@@ -33,10 +33,7 @@ import { HttpService } from '@nestjs/axios';
 import { lastValueFrom } from 'rxjs';
 import { CreateAITicketMessageDto } from './dto/create-ai-ticket-message.dto';
 import { AgentsService } from '@modules/agents/agents.service';
-import {
-  ChatGateway,
-  TicketMessageWithSuggestions,
-} from '@gateway/chat.gateway';
+import { ChatGateway } from '@gateway/chat.gateway';
 import { ChangeTicketStatusDto } from './dto/change-ticket-status.dto';
 import { User, UserRole } from '@entities/user.entity';
 import { UsersService } from '@modules/users/users.service';
@@ -524,6 +521,46 @@ export class TicketsService {
   }
 
   /**
+   * Processa sugestões da OpenAI e envia via gateway
+   */
+  private async processSuggestionsAsync(
+    companyId: number,
+    ticketId: number,
+    messageId: number,
+    messages: TicketMessage[],
+  ): Promise<void> {
+    try {
+      const suggestions = await this.openaiService.generateSuggestions(messages);
+      console.log('suggestions', suggestions);
+
+      let processedSuggestions: string[] = [];
+      if (suggestions) {
+        const suggestionLines = suggestions
+          .split('\n')
+          .filter((line) => line.trim());
+        const suggestionPattern = /^\d+\.\s*(.+)$/;
+
+        processedSuggestions = suggestionLines
+          .map((line) => {
+            const match = line.match(suggestionPattern);
+            return match && match[1] ? match[1].trim() : null;
+          })
+          .filter((suggestion) => suggestion !== null) as string[];
+      }
+
+      if (processedSuggestions.length > 0) {
+        this.chatGateway.emitSuggestions(companyId, {
+          ticketId,
+          messageId,
+          suggestions: processedSuggestions,
+        });
+      }
+    } catch (error) {
+      console.error('Erro ao gerar sugestões:', error);
+    }
+  }
+
+  /**
    * Envia uma mensagem para um ticket
    * @param ticketId ID do ticket
    * @param sendMessageDto Dados da mensagem
@@ -566,37 +603,18 @@ export class TicketsService {
       this.ticketMessageRepository.create(ticketMessage);
     await this.ticketMessageRepository.save(ticketMessageEntity);
 
-    const suggestions = await this.openaiService.generateSuggestions(ticket.ticketMessages);
-    console.log('suggestions', suggestions);
+    // Enviar mensagem imediatamente sem sugestões
+    this.chatGateway.emitNewMessage(ticket.companyId, ticketMessageEntity);
 
-    // Processar sugestões para incluir junto com a mensagem
-    let processedSuggestions: string[] = [];
-    if (suggestions) {
-      const suggestionLines = suggestions
-        .split('\n')
-        .filter((line) => line.trim());
-      const suggestionPattern = /^\d+\.\s*(.+)$/;
-
-      processedSuggestions = suggestionLines
-        .map((line) => {
-          const match = line.match(suggestionPattern);
-          return match && match[1] ? match[1].trim() : null;
-        })
-        .filter((suggestion) => suggestion !== null) as string[];
-    }
-
-    // Adicionar sugestões ao objeto da mensagem
-    const messageWithSuggestions = {
-      ...ticketMessage,
-      suggestions: processedSuggestions,
-    };
-
-    console.log('messageWithSuggestions', messageWithSuggestions);
-
-    this.chatGateway.emitNewMessage(
-      ticket.companyId,
-      messageWithSuggestions as TicketMessageWithSuggestions,
-    );
+    // Gerar sugestões de forma assíncrona
+    setImmediate(() => {
+      this.processSuggestionsAsync(
+        ticket.companyId,
+        ticketId,
+        ticketMessageEntity.id,
+        ticket.ticketMessages,
+      );
+    });
 
     return ticketMessageEntity;
   }
@@ -1414,37 +1432,19 @@ export class TicketsService {
       guestCaption,
     });
     await this.ticketMessageRepository.save(ticketMessage);
-    const suggestions = await this.openaiService.generateSuggestions(messages);
-    console.log('suggestions', suggestions);
 
-    // Processar sugestões para incluir junto com a mensagem
-    let processedSuggestions: string[] = [];
-    if (suggestions) {
-      const suggestionLines = suggestions
-        .split('\n')
-        .filter((line) => line.trim());
-      const suggestionPattern = /^\d+\.\s*(.+)$/;
+    // Enviar mensagem imediatamente sem sugestões
+    this.chatGateway.emitNewMessage(companyId, ticketMessage);
 
-      processedSuggestions = suggestionLines
-        .map((line) => {
-          const match = line.match(suggestionPattern);
-          return match && match[1] ? match[1].trim() : null;
-        })
-        .filter((suggestion) => suggestion !== null) as string[];
-    }
-
-    // Adicionar sugestões ao objeto da mensagem
-    const messageWithSuggestions = {
-      ...ticketMessage,
-      suggestions: processedSuggestions,
-    };
-
-    console.log('messageWithSuggestions', messageWithSuggestions);
-
-    this.chatGateway.emitNewMessage(
-      companyId,
-      messageWithSuggestions as TicketMessageWithSuggestions,
-    );
+    // Gerar sugestões de forma assíncrona
+    setImmediate(() => {
+      this.processSuggestionsAsync(
+        companyId,
+        ticketId,
+        ticketMessage.id,
+        messages,
+      );
+    });
     this.eventEmitter.emit('ticket.message.created', {
       ticketId: ticketId,
       companyId: companyId,
