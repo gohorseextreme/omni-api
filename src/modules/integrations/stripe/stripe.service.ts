@@ -1,10 +1,15 @@
 import { PlanType } from '@entities/subscription.entity';
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 import Stripe from 'stripe';
 
 @Injectable()
 export class StripeService {
   private readonly stripe: Stripe;
+  private readonly logger = new Logger(StripeService.name);
 
   constructor() {
     this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
@@ -12,24 +17,51 @@ export class StripeService {
     });
   }
 
+  /**
+   * Create a customer
+   * @param name Name
+   * @param email Email
+   * @returns Customer
+   */
   async createCustomer(name: string, email: string) {
-    return this.stripe.customers.create({
-      name,
-      email,
-    });
+    try {
+      return this.stripe.customers.create({
+        name,
+        email,
+      });
+    } catch (error) {
+      this.logger.error(error.message);
+      throw new InternalServerErrorException(error.message);
+    }
   }
 
+  /**
+   * Create a subscription
+   * @param customerId Customer ID
+   * @param priceId Price ID
+   * @returns Subscription
+   */
   async createSubscription(customerId: string, priceId: string) {
-    return this.stripe.subscriptions.create({
-      customer: customerId,
-      items: [{ price: priceId }],
-      expand: ['latest_invoice.payment_intent'],
-    });
+    try {
+      return this.stripe.subscriptions.create({
+        customer: customerId,
+        items: [{ price: priceId }],
+        expand: ['latest_invoice.payment_intent'],
+      });
+    } catch (error) {
+      this.logger.error(error.message);
+      throw new InternalServerErrorException(error.message);
+    }
   }
 
+  /**
+   * Handle a webhook
+   * @param signature Signature
+   * @param payload Payload
+   * @returns Webhook
+   */
   async handleWebhook(signature: string, payload: Buffer) {
     try {
-      // You should configure a webhook endpoint secret in your .env fil
       const secret = process.env.STRIPE_WEBHOOK_SECRET;
       return this.stripe.webhooks.constructEvent(
         payload,
@@ -37,10 +69,18 @@ export class StripeService {
         secret || '',
       );
     } catch (error) {
+      this.logger.error(error.message);
       throw new InternalServerErrorException(error.message);
     }
   }
 
+  /**
+   * Create a checkout session
+   * @param companyId Company ID
+   * @param price Price
+   * @param quantity Quantity
+   * @returns Checkout session
+   */
   async createCheckoutSession(
     companyId: number,
     price: string,
@@ -48,7 +88,7 @@ export class StripeService {
   ): Promise<Stripe.Checkout.Session> {
     try {
       return await this.stripe.checkout.sessions.create({
-        success_url: 'https://vertify.com.br/sign-in',
+        success_url: `${process.env.FRONTEND_URL}/sign-in`,
         mode: 'subscription',
         line_items: [
           {
@@ -58,19 +98,25 @@ export class StripeService {
         ],
         metadata: {
           companyId: companyId.toString(),
-        }
+        },
       });
     } catch (error) {
+      this.logger.error(error.message);
       throw new InternalServerErrorException(error.message);
     }
   }
 
+  /**
+   * Get the price ID for a given plan type
+   * @param planType Plan type
+   * @returns Price ID
+   */
   private getPriceId(planType: PlanType) {
     switch (planType) {
       case PlanType.PROFESSIONAL:
-        return 'price_1S8CQ8RqvquqXQlpoWxeCqp7';
+        return process.env.STRIPE_PROFESSIONAL_PRICE_ID;
       case PlanType.ENTERPRISE:
-        return 'price_1S8FP3RqvquqXQlpK1Vofnc0';
+        return process.env.STRIPE_ENTERPRISE_PRICE_ID;
     }
   }
 }

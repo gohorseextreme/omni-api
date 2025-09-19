@@ -1,4 +1,9 @@
-import { Injectable, Inject, forwardRef } from '@nestjs/common';
+import {
+  Injectable,
+  Inject,
+  forwardRef,
+  ForbiddenException,
+} from '@nestjs/common';
 import { CustomersService } from '@modules/customers/customers.service';
 import { CreateCustomerDto } from '@modules/customers/dto/create-customer.dto';
 import { TicketsService } from '@modules/tickets/tickets.service';
@@ -10,6 +15,8 @@ import { WhatsappApiWebhookEvent } from '@utils/types/whatsapp-api.types';
 import { TicketStatus } from '@entities/ticket.entity';
 import { IntegrationWhatsappService } from '@modules/integrations/whatsapp/whatsapp.service';
 import { S3Service } from '@config/s3.service';
+import { SubscriptionService } from '@modules/subscription/subscription.service';
+import { Feature } from '@entities/usage-tracking.entity';
 
 @Injectable()
 export class DefaultWorkflowService {
@@ -19,8 +26,15 @@ export class DefaultWorkflowService {
     private readonly ticketsService: TicketsService,
     private readonly whatsappService: IntegrationWhatsappService,
     private readonly s3Service: S3Service,
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
+  /**
+   * Starts the default workflow
+   * @param whatsappApiWebhookEvent WhatsApp API webhook event
+   * @param companyId ID da empresa
+   * @returns Promise<void>
+   */
   async start(
     whatsappApiWebhookEvent: WhatsappApiWebhookEvent,
     companyId: number,
@@ -38,10 +52,10 @@ export class DefaultWorkflowService {
       guestCaption,
     } = await this.extractInfo(whatsappApiWebhookEvent);
 
-    console.log(
-      'whatsappApiWebhookEvent',
-      JSON.stringify(whatsappApiWebhookEvent, null, 2),
-    );
+    const { checkTicketLimit } = await this.checkUsageLimit(companyId);
+    if (!checkTicketLimit) {
+      throw new ForbiddenException('Usage limit for tickets exceeded');
+    }
 
     const customer = await this.findOrCreateCustomer(
       guestWhatsappNumber,
@@ -133,6 +147,11 @@ export class DefaultWorkflowService {
     return ticket;
   }
 
+  /**
+   * Extracts information from the WhatsApp API webhook event
+   * @param whatsappApiWebhookEvent WhatsApp API webhook event
+   * @returns Promise<{ guestWhatsappNumber: string; guestMessage: string; messageType: TicketMessageType; instanceName: string; senderName: string; senderWhatsappNumber: string; fromMe: boolean; apiId: string; reactingTo?: string; guestCaption?: string; }>
+   */
   private async extractInfo(
     whatsappApiWebhookEvent: WhatsappApiWebhookEvent,
   ): Promise<{
@@ -316,5 +335,18 @@ export class DefaultWorkflowService {
       console.error('Erro ao obter mídia como buffer:', error);
       throw new Error('Falha ao obter mídia da Evolution API');
     }
+  }
+
+  /**
+   * Check if the usage limit for tickets has been reached
+   * @param companyId ID da empresa
+   * @returns Promise<{ checkTicketLimit: boolean }>
+   */
+  private async checkUsageLimit(companyId: number) {
+    const response = await this.subscriptionService.checkUsageLimit(
+      companyId,
+      Feature.TICKETS,
+    );
+    return { checkTicketLimit: response };
   }
 }

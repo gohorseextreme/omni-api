@@ -26,7 +26,6 @@ export class SubscriptionController {
     @Request() req,
     @Body() createCheckoutSessionDto: CreateCheckoutSessionDto,
   ) {
-    console.log('createCheckoutSessionDto', req.user);
     return this.subscriptionService.createCheckoutSession(
       req.user.companyId,
       createCheckoutSessionDto,

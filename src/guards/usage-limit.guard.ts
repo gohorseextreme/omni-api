@@ -11,6 +11,11 @@ export class UsageLimitGuard implements CanActivate {
     private readonly reflector: Reflector,
   ) {}
 
+  /**
+   * Checks if the usage limit for a feature has been reached
+   * @param context Execution context
+   * @returns Promise<boolean>
+   */
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const feature = this.reflector.get<Feature>(
       FEATURE_KEY,
@@ -18,7 +23,7 @@ export class UsageLimitGuard implements CanActivate {
     );
 
     if (!feature) {
-      return true; // Se não tem feature definida, permite
+      return true;
     }
 
     const request = context.switchToHttp().getRequest();
@@ -28,7 +33,6 @@ export class UsageLimitGuard implements CanActivate {
       return false;
     }
 
-    // Verifica se pode usar a feature (se não excedeu limite)
     await this.subscriptionService.checkUsageLimit(user.companyId, feature);
 
     return true;

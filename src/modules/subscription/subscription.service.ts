@@ -25,7 +25,10 @@ import { Cron } from '@nestjs/schedule';
 @Injectable()
 export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
-  private readonly PRICE_ID = 'prod_T3rWvMuo1Z3qNh';
+  private readonly PROFESSIONAL_PRODUCT_ID =
+    process.env.STRIPE_PROFESSIONAL_PRODUCT_ID;
+  private readonly ENTERPRISE_PRODUCT_ID =
+    process.env.STRIPE_ENTERPRISE_PRODUCT_ID;
 
   constructor(
     @InjectRepository(SubscriptionEntity)
@@ -292,14 +295,21 @@ export class SubscriptionService {
     event: Stripe.Subscription,
   ): Promise<SubscriptionEntity> {
     const productId = event.items.data[0].price.product as string;
+    const priceId = event.items.data[0].price.id as string;
     const quantity = event.items.data[0].quantity || 1;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const currentPeriodStart = (event as any).current_period_start as number | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const currentPeriodEnd = (event as any).current_period_end as number | undefined;
 
-    this.logger.log(`handleSubscriptionCreated called: productId=${productId}, quantity=${quantity}, companyId=${subscription.companyId}`);
+    this.logger.log(
+      `handleSubscriptionCreated called: productId=${productId}, quantity=${quantity}, companyId=${subscription.companyId}`,
+    );
 
     switch (productId) {
-      case 'prod_SFLn7s9TgvayWC':
+      case this.PROFESSIONAL_PRODUCT_ID:
         subscription.planType = PlanType.PROFESSIONAL;
-        
+
         // Users: quantity define o limite
         const usersTracking = subscription.usageTrackings?.find(
           (tracking) => tracking.feature === Feature.USERS,
@@ -325,9 +335,9 @@ export class SubscriptionService {
         }
         break;
 
-      case 'prod_S4pWVf0oiJPawZ':
+      case this.ENTERPRISE_PRODUCT_ID:
         subscription.planType = PlanType.ENTERPRISE;
-        
+
         // Users: quantity define o limite
         const usersTrackingEnt = subscription.usageTrackings?.find(
           (tracking) => tracking.feature === Feature.USERS,
@@ -356,16 +366,27 @@ export class SubscriptionService {
 
     this.logger.log(`Updating planType to: ${subscription.planType}`);
 
-    // Salvar cada usage tracking individualmente
     for (const tracking of subscription.usageTrackings || []) {
       await this.usageTrackingRepository.save(tracking);
-      this.logger.log(`Saved tracking: ${tracking.feature}, limit: ${tracking.usageLimit}, unlimited: ${tracking.isUnlimited}`);
+      this.logger.log(
+        `Saved tracking: ${tracking.feature}, limit: ${tracking.usageLimit}, unlimited: ${tracking.isUnlimited}`,
+      );
     }
 
-    // Salvar a subscription com as alterações
-    const savedSubscription = await this.subscriptionRepository.save(subscription);
-    this.logger.log(`Subscription saved with planType: ${savedSubscription.planType}`);
+    subscription.stripeProductId = productId;
+    subscription.stripePriceId = priceId;
+    if (currentPeriodStart) {
+      subscription.currentPeriodStart = new Date(currentPeriodStart * 1000);
+    }
+    if (currentPeriodEnd) {
+      subscription.currentPeriodEnd = new Date(currentPeriodEnd * 1000);
+    }
     
+    const savedSubscription = await this.subscriptionRepository.save(subscription);
+    this.logger.log(
+      `Subscription saved with planType: ${savedSubscription.planType}`,
+    );
+
     return savedSubscription;
   }
 
@@ -402,11 +423,13 @@ export class SubscriptionService {
       return 0;
     });
 
-    this.logger.log('Events order:', buffer.events.map(e => e.type));
+    this.logger.log(
+      'Events order:',
+      buffer.events.map((e) => e.type),
+    );
 
     let subscription: SubscriptionEntity | undefined;
     for (const event of buffer.events) {
-      this.logger.log(`Processing event: ${event.type}`);
       switch (event.type) {
         case 'payment_intent.succeeded':
           if (subscription) {
@@ -423,10 +446,6 @@ export class SubscriptionService {
           }
           break;
         case 'checkout.session.completed':
-          this.logger.log(
-            'checkout.session.completed metadata:',
-            event.data.object.metadata,
-          );
           if (event.data.object.metadata?.companyId) {
             subscription = await this.handleSessionCompleted(
               event.data.object.metadata.companyId,
@@ -440,27 +459,27 @@ export class SubscriptionService {
           break;
         case 'customer.subscription.created':
           if (subscription) {
-            this.logger.log('Processing customer.subscription.created with existing subscription');
             subscription = await this.handleSubscriptionCreated(
               subscription,
               event.data.object,
             );
           } else {
-            // Buscar subscription pelo stripeSubscriptionId
-            this.logger.log(`customer.subscription.created: Searching subscription by stripeSubscriptionId: ${event.data.object.id}`);
-            const foundSubscription = await this.subscriptionRepository.findOne({
-              where: { stripeSubscriptionId: event.data.object.id },
-              relations: ['usageTrackings'],
-            });
-            
+            const foundSubscription = await this.subscriptionRepository.findOne(
+              {
+                where: { stripeSubscriptionId: event.data.object.id },
+                relations: ['usageTrackings'],
+              },
+            );
+
             if (foundSubscription) {
-              this.logger.log(`Found subscription for company: ${foundSubscription.companyId}`);
               subscription = await this.handleSubscriptionCreated(
                 foundSubscription,
                 event.data.object,
               );
             } else {
-              this.logger.warn(`No subscription found with stripeSubscriptionId: ${event.data.object.id}`);
+              this.logger.warn(
+                `No subscription found with stripeSubscriptionId: ${event.data.object.id}`,
+              );
             }
           }
           break;
@@ -503,11 +522,16 @@ export class SubscriptionService {
       status: SubscriptionStatus.ACTIVE,
     };
 
-    this.logger.log(`Saving subscription with stripeSubscriptionId: ${subscription.stripeSubscriptionId} for companyId: ${subscription.companyId}`);
-    
-    const savedSubscription = await this.subscriptionRepository.save(subscription);
-    this.logger.log(`Subscription saved successfully with id: ${savedSubscription.id}`);
-    
+    this.logger.log(
+      `Saving subscription with stripeSubscriptionId: ${subscription.stripeSubscriptionId} for companyId: ${subscription.companyId}`,
+    );
+
+    const savedSubscription =
+      await this.subscriptionRepository.save(subscription);
+    this.logger.log(
+      `Subscription saved successfully with id: ${savedSubscription.id}`,
+    );
+
     return savedSubscription;
   }
 

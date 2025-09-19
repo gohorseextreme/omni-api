@@ -2170,17 +2170,10 @@ Se precisar de mais alguma coisa, estaremos aqui para ajudar!`;
       }
       await this.ticketRepository.save(ticket);
       await this.subscriptionService.updateUsage(Feature.TICKETS, companyId);
-      // console.log('emitNewTicket', { ...ticket, customer: ticket.customer });
-      // this.chatGateway.emitNewTicket({ ...ticket, customer: ticket.customer });
-      // this.eventEmitter.emit('ticket.created', {
-      //   ticketId: ticket.id,
-      //   companyId: ticket.companyId,
-      //   customerId: ticket.customerId,
-      // });
       return ticket;
     } catch (error) {
-      console.error('Erro ao criar ticket:', error);
-      throw new Error('Falha ao criar ticket.');
+      console.error('Error creating ticket:', error);
+      throw new Error('Error creating ticket.');
     }
   }
 

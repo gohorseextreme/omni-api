@@ -7,6 +7,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 import { TicketsModule } from '@modules/tickets/tickets.module';
 import { PageService } from '@utils/services/page.service';
+import { SubscriptionModule } from '@modules/subscription/subscription.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { PageService } from '@utils/services/page.service';
     JwtModule,
     ConfigModule,
     forwardRef(() => TicketsModule),
+    SubscriptionModule
   ],
   providers: [UsersService, PageService],
   controllers: [UsersController],

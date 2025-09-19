@@ -15,11 +15,16 @@ import { AuthGuard } from '@guards/auth.guard';
 import { FindAllUsersDto } from './dto/find-all-users.dto';
 import { GenericFilterDto } from '@utils/dto/generic-filter.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { Feature } from '@entities/usage-tracking.entity';
+import { FeatureFlag } from '@common/decorators/feature-flag.decorator';
+import { SubscriptionGuard } from '@guards/subscription.guard';
+import { UsageLimitGuard } from '@guards/usage-limit.guard';
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @UseGuards(AuthGuard)
+  @FeatureFlag(Feature.USERS)
+  @UseGuards(AuthGuard, SubscriptionGuard, UsageLimitGuard)
   @Post()
   async create(@Body() createUserDto: CreateUserDto, @Request() req) {
     return await this.usersService.create(createUserDto, req.user.companyId);
