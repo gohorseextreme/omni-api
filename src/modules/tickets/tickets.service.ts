@@ -3,6 +3,7 @@ import {
   NotFoundException,
   Inject,
   forwardRef,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -58,6 +59,7 @@ import { S3Service } from '@config/s3.service';
 import { EnumS3Bucket } from '@constants/enum-aws.const';
 import { CreateInstanceResponse } from '@utils/types/whatsapp-api.types';
 import { CreateTicketDto } from './dto/create-ticket.dto';
+import { DeepSeekService } from '@modules/integrations/deepseek/deepseek.service';
 
 interface MessageData {
   content: string;
@@ -81,6 +83,7 @@ interface MessageBuffer {
 
 @Injectable()
 export class TicketsService {
+  private readonly logger = new Logger(TicketsService.name);
   private messageBuffers: Map<string, MessageBuffer> = new Map();
   private readonly BUFFER_TIMEOUT = 15000; // 15 segundos
 
@@ -104,6 +107,7 @@ export class TicketsService {
     private readonly integrationsService: IntegrationsService,
     private readonly subscriptionService: SubscriptionService,
     private readonly whatsappService: IntegrationWhatsappService,
+    private readonly deepSeekService: DeepSeekService,
   ) {}
 
   /**
@@ -306,8 +310,8 @@ export class TicketsService {
 
     if (currentUser.role === UserRole.USER) {
       queryBuilder.andWhere(
-        '(ticket.userId = :currentUserId OR ticket.userId IS NULL) AND ticket.areaId = :areaId',
-        { currentUserId: currentUser.id || 0, areaId: currentUser.areaId },
+        'ticket.userId = :currentUserId AND ticket.areaId IS NULL AND ticket.agentId IS NULL',
+        { currentUserId: currentUser.id },
       );
     } else if (currentUser.role === UserRole.MANAGER) {
       if (currentUser.areaId && currentUser.id) {
@@ -519,6 +523,50 @@ export class TicketsService {
   }
 
   /**
+   * Processa sugestões da OpenAI e envia via gateway
+   * @param companyId ID da empresa
+   * @param ticketId ID do ticket
+   * @param messageId ID da mensagem
+   * @param messages Mensagens do ticket
+   * @returns void
+   */
+  private async processSuggestionsAsync(
+    companyId: number,
+    ticketId: number,
+    messageId: number,
+    messages: TicketMessage[],
+  ): Promise<void> {
+    try {
+      const suggestions = await this.deepSeekService.generateSuggestions(messages);
+
+      let processedSuggestions: string[] = [];
+      if (suggestions) {
+        const suggestionLines = suggestions
+          .split('\n')
+          .filter((line) => line.trim());
+        const suggestionPattern = /^\d+\.\s*(.+)$/;
+
+        processedSuggestions = suggestionLines
+          .map((line) => {
+            const match = line.match(suggestionPattern);
+            return match && match[1] ? match[1].trim() : null;
+          })
+          .filter((suggestion) => suggestion !== null) as string[];
+      }
+
+      if (processedSuggestions.length > 0) {
+        this.chatGateway.emitSuggestions(companyId, {
+          ticketId,
+          messageId,
+          suggestions: processedSuggestions,
+        });
+      }
+    } catch (error) {
+      console.error('Erro ao gerar sugestões:', error);
+    }
+  }
+
+  /**
    * Envia uma mensagem para um ticket
    * @param ticketId ID do ticket
    * @param sendMessageDto Dados da mensagem
@@ -532,7 +580,7 @@ export class TicketsService {
   ): Promise<TicketMessage> {
     const ticket = await this.ticketRepository.findOne({
       where: { id: ticketId },
-      relations: ['customer', 'agent'],
+      relations: ['customer', 'agent', 'ticketMessages'],
     });
 
     if (!ticket) {
@@ -560,7 +608,24 @@ export class TicketsService {
     const ticketMessageEntity =
       this.ticketMessageRepository.create(ticketMessage);
     await this.ticketMessageRepository.save(ticketMessageEntity);
+
     this.chatGateway.emitNewMessage(ticket.companyId, ticketMessageEntity);
+
+    setImmediate(() => {
+      this.processSuggestionsAsync(
+        ticket.companyId,
+        ticketId,
+        ticketMessageEntity.id,
+        ticket.ticketMessages,
+      );
+
+      this.processPriorityLevelAsync(
+        ticket.companyId,
+        ticketId,
+        ticketMessageEntity.id,
+        ticket.ticketMessages,
+      );
+    });
 
     return ticketMessageEntity;
   }
@@ -1351,6 +1416,7 @@ export class TicketsService {
    * @param messageType Tipo de mensagem
    * @param apiId ID da mensagem na API externa
    * @param reactingTo ID da mensagem que está sendo reagida (para reações)
+   * @param guestCaption Legenda da mensagem
    */
   async createNewMessage(
     senderIdentifier: string,
@@ -1362,6 +1428,8 @@ export class TicketsService {
     senderName?: string,
     apiId?: string,
     reactingTo?: string,
+    guestCaption?: string,
+    messages: TicketMessage[] = [],
   ) {
     const ticketMessage = this.ticketMessageRepository.create({
       senderIdentifier,
@@ -1372,10 +1440,26 @@ export class TicketsService {
       messageType,
       apiId,
       reactingTo,
+      guestCaption,
     });
     await this.ticketMessageRepository.save(ticketMessage);
-
     this.chatGateway.emitNewMessage(companyId, ticketMessage);
+
+    setImmediate(() => {
+      this.processSuggestionsAsync(
+        companyId,
+        ticketId,
+        ticketMessage.id,
+        messages,
+      );
+
+      this.processPriorityLevelAsync(
+        companyId,
+        ticketId,
+        ticketMessage.id,
+        messages,
+      );
+    });
     this.eventEmitter.emit('ticket.message.created', {
       ticketId: ticketId,
       companyId: companyId,
@@ -2127,5 +2211,100 @@ Se precisar de mais alguma coisa, estaremos aqui para ajudar!`;
     }
 
     return { ticket, customer, message };
+  }
+
+  /**
+   * Processa o nível de prioridade do ticket usando IA de forma assíncrona
+   * @param companyId ID da empresa
+   * @param ticketId ID do ticket
+   * @param messageId ID da mensagem
+   * @param messages Array de mensagens do ticket
+   */
+  private async processPriorityLevelAsync(
+    companyId: number,
+    ticketId: number,
+    messageId: number,
+    messages: TicketMessage[],
+  ): Promise<void> {
+    try {
+      // Buscar o ticket com todas as informações necessárias
+      const ticket = await this.ticketRepository.findOne({
+        where: { id: ticketId, companyId },
+        relations: ['ticketMessages'],
+      });
+
+      if (!ticket) {
+        this.logger.warn(`Ticket ${ticketId} não encontrado para análise de prioridade`);
+        return;
+      }
+
+      // Verificar regra obrigatória: ticket deve estar IN_PROGRESS com userId, areaId e agentId vazios
+      if (
+        ticket.status !== TicketStatus.IN_PROGRESS ||
+        ticket.userId !== null ||
+        ticket.areaId !== null ||
+        ticket.agentId !== null
+      ) {
+        this.logger.debug(
+          `Ticket ${ticketId} não atende aos critérios para geração de prioridade com IA. Status: ${ticket.status}, userId: ${ticket.userId}, areaId: ${ticket.areaId}, agentId: ${ticket.agentId}`
+        );
+        return;
+      }
+
+      // Usar as mensagens passadas como parâmetro ou buscar do ticket se não fornecidas
+      const ticketMessages = messages && messages.length > 0 
+        ? messages 
+        : ticket.ticketMessages || [];
+
+      if (ticketMessages.length === 0) {
+        this.logger.debug(`Ticket ${ticketId} não possui mensagens para análise de prioridade`);
+        return;
+      }
+
+      this.logger.log(`Iniciando análise de prioridade para ticket ${ticketId} com ${ticketMessages.length} mensagens`);
+
+      // Gerar nova prioridade usando IA
+      const newPriority = await this.deepSeekService.generateTicketPriority(
+        ticket.priorityLevel,
+        ticketMessages
+      );
+
+      // Verificar se a prioridade realmente mudou antes de atualizar
+      if (ticket.priorityLevel !== newPriority) {
+        // Atualizar o ticket com a nova prioridade
+        await this.ticketRepository.update(ticketId, {
+          priorityLevel: newPriority,
+        });
+
+        this.logger.log(
+          `Prioridade do ticket ${ticketId} atualizada de ${ticket.priorityLevel || 'null'} para ${newPriority}`
+        );
+
+        // Emitir evento para atualizar o frontend em tempo real
+        this.chatGateway.emitTicketUpdated({
+          ticketId,
+          priority: newPriority,
+          companyId,
+        });
+
+        // Emitir evento para analytics/auditoria
+        this.eventEmitter.emit('ticket.priority.updated', {
+          ticketId,
+          companyId,
+          oldPriority: ticket.priorityLevel,
+          newPriority,
+          messageId,
+          updatedBy: 'AI',
+        });
+      } else {
+        this.logger.debug(`Prioridade do ticket ${ticketId} mantida em ${newPriority}`);
+      }
+    } catch (error) {
+      this.logger.error(
+        `Erro ao processar prioridade do ticket ${ticketId}: ${error.message}`,
+        error.stack,
+      );
+      // Não propagar o erro para não afetar o fluxo principal
+    }
   }
 }

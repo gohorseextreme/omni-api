@@ -1,3 +1,8 @@
+import {
+  TicketMessage,
+  TicketMessageSender,
+} from '@entities/ticket-message.entity';
+import { TicketPriorityLevel } from '@entities/ticket.entity';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
@@ -106,7 +111,6 @@ export class OpenAISDKService {
       return await this.generateChat({
         messages,
         model: request.model || 'gpt-4o-mini',
-        temperature: request.temperature || 0.7,
         maxTokens: request.maxTokens,
       });
     } catch (error) {
@@ -159,9 +163,13 @@ export class OpenAISDKService {
       this.logger.log(`Transcrevendo áudio: ${request.fileName}`);
 
       const transcription = await this.openai.audio.transcriptions.create({
-        file: new File([request.audioBuffer], request.fileName, {
-          type: 'audio/ogg',
-        }),
+        file: new File(
+          [new Uint8Array(request.audioBuffer)],
+          request.fileName,
+          {
+            type: 'audio/ogg',
+          },
+        ),
         model: request.model || 'whisper-1',
         language: request.language || 'pt',
       });
@@ -252,5 +260,143 @@ export class OpenAISDKService {
     return response.data
       .map((doc) => doc.content.map((content) => content.text))
       .flat();
+  }
+
+  /**
+   * Gerar sugestões para uma mensagem
+   * @param ticketMessage - A mensagem do ticket
+   * @returns As sugestões
+   */
+  async generateSuggestions(ticketMessage: TicketMessage[]): Promise<string> {
+    const hasConversationHistory = ticketMessage && ticketMessage.length > 0;
+
+    let prompt: string;
+
+    if (hasConversationHistory) {
+      const conversationHistory = ticketMessage
+        .map((message) => {
+          const isFromCustomer =
+            message.senderType === TicketMessageSender.CUSTOMER;
+          const sender = isFromCustomer ? 'Cliente' : 'Atendente';
+          return `${sender}: ${message.message}`;
+        })
+        .join('\n');
+
+      prompt = `Analise a conversa e sugira 3 respostas práticas para o atendente.
+
+CONVERSA:
+${conversationHistory}
+
+REGRAS IMPORTANTES:
+- NUNCA invente produtos, preços ou informações específicas
+- Base-se apenas no que foi dito na conversa
+- Foque em ações práticas: perguntar detalhes, oferecer ajuda, resolver problemas
+- Seja específico ao contexto da última mensagem do cliente
+
+EVITE:
+- Frases genéricas como "Como posso ajudar?"
+- Inventar soluções sem base na conversa  
+- Repetir informações já ditas
+
+FOQUE EM:
+- Perguntas específicas para entender melhor o problema
+- Próximos passos práticos
+- Confirmações ou esclarecimentos necessários
+
+FORMATO DE RESPOSTA:
+1. [primeira sugestão]
+2. [segunda sugestão]
+3. [terceira sugestão]`;
+    } else {
+      prompt = `Gere 3 mensagens de abertura práticas para o atendente.
+
+REGRAS:
+- Seja direto e útil
+- Evite clichês como "Como posso ajudar?"
+- Foque em descobrir a necessidade real do cliente
+- Varie a abordagem: direta, empática, prática
+
+FORMATO DE RESPOSTA:
+1. [primeira sugestão]
+2. [segunda sugestão]
+3. [terceira sugestão]`;
+    }
+
+    return await this.generateText({
+      prompt,
+      model: 'gpt-5-mini-2025-08-07',
+    });
+  }
+
+  /**
+   * Gera nível de prioridade para um ticket baseado no contexto das mensagens
+   * @param currentPriority - Prioridade atual do ticket
+   * @param ticketMessages - Mensagens do ticket para análise de contexto
+   * @returns Nível de prioridade gerado pela IA
+   */
+  async generateTicketPriority(
+    currentPriority: TicketPriorityLevel | null,
+    ticketMessages: TicketMessage[],
+  ): Promise<TicketPriorityLevel> {
+    try {
+      // Construir histórico da conversa
+      const conversationHistory = ticketMessages
+        .map((message) => {
+          const isFromCustomer =
+            message.senderType === TicketMessageSender.CUSTOMER;
+          const sender = isFromCustomer ? 'Cliente' : 'Atendente';
+          return `${sender}: ${message.message}`;
+        })
+        .join('\n');
+
+      const currentPriorityText = currentPriority
+        ? `A prioridade atual do ticket é: ${currentPriority}`
+        : 'Este ticket ainda não possui prioridade definida.';
+
+      const prompt = `Analise a conversa e defina a prioridade do ticket.
+
+${currentPriorityText}
+
+CONVERSA:
+${conversationHistory}
+
+PRIORIDADES:
+LOW: Informações básicas, dúvidas simples, elogios
+MEDIUM: Solicitações padrão, problemas menores
+HIGH: Problemas importantes, reclamações, urgências
+CRITICAL: Emergências, clientes muito insatisfeitos, falhas graves
+
+Responda apenas: LOW, MEDIUM, HIGH ou CRITICAL`;
+
+      const response = await this.generateText({
+        prompt,
+        model: 'gpt-5-mini-2025-08-07',
+      });
+
+      // Extrair e validar a resposta
+      const priorityText = response.trim().toUpperCase();
+
+      // Validar se a resposta é um valor válido do enum
+      if (
+        Object.values(TicketPriorityLevel).includes(
+          priorityText as TicketPriorityLevel,
+        )
+      ) {
+        this.logger.log(`Prioridade gerada com sucesso: ${priorityText}`);
+        return priorityText as TicketPriorityLevel;
+      } else {
+        this.logger.warn(
+          `Resposta inválida da IA para prioridade: ${priorityText}. Usando MEDIUM como fallback.`,
+        );
+        return TicketPriorityLevel.MEDIUM;
+      }
+    } catch (error) {
+      this.logger.error(
+        `Erro ao gerar prioridade do ticket: ${error.message}`,
+        error.stack,
+      );
+      // Em caso de erro, retorna prioridade média como fallback
+      return TicketPriorityLevel.MEDIUM;
+    }
   }
 }
