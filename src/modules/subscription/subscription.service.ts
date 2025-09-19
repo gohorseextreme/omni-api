@@ -25,7 +25,8 @@ import { Cron } from '@nestjs/schedule';
 @Injectable()
 export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
-  private readonly PRICE_ID = 'prod_T3rWvMuo1Z3qNh';
+  private readonly PROFESSIONAL_PRODUCT_ID = process.env.STRIPE_PROFESSIONAL_PRODUCT_ID;
+  private readonly ENTERPRISE_PRODUCT_ID = process.env.STRIPE_ENTERPRISE_PRODUCT_ID;
 
   constructor(
     @InjectRepository(SubscriptionEntity)
@@ -297,7 +298,7 @@ export class SubscriptionService {
     this.logger.log(`handleSubscriptionCreated called: productId=${productId}, quantity=${quantity}, companyId=${subscription.companyId}`);
 
     switch (productId) {
-      case 'prod_SFLn7s9TgvayWC':
+      case this.PROFESSIONAL_PRODUCT_ID:
         subscription.planType = PlanType.PROFESSIONAL;
         
         // Users: quantity define o limite
@@ -325,7 +326,7 @@ export class SubscriptionService {
         }
         break;
 
-      case 'prod_S4pWVf0oiJPawZ':
+      case this.ENTERPRISE_PRODUCT_ID:
         subscription.planType = PlanType.ENTERPRISE;
         
         // Users: quantity define o limite

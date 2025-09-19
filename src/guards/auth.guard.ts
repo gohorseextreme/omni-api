@@ -15,6 +15,11 @@ export class AuthGuard implements CanActivate {
     private configService: ConfigService,
   ) {}
 
+  /**
+   * Checks if the user is authenticated
+   * @param context Execution context
+   * @returns Promise<boolean>
+   */
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const token = this.extractTokenFromHeader(request);
@@ -36,6 +41,11 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
+  /**
+   * Extracts the token from the header
+   * @param request Request
+   * @returns string | undefined
+   */
   private extractTokenFromHeader(request: Request): string | undefined {
     const [type, token] = request.headers.authorization?.split(' ') ?? [];
     return type === 'Bearer' ? token : undefined;

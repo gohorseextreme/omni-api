@@ -10,12 +10,17 @@ import { SubscriptionService } from '../modules/subscription/subscription.servic
 export class SubscriptionGuard implements CanActivate {
   constructor(private readonly subscriptionService: SubscriptionService) {}
 
+  /**
+   * Checks if the user has an active subscription
+   * @param context Execution context
+   * @returns Promise<boolean>
+   */
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const user = request.user;
 
     if (!user || !user.companyId) {
-      throw new ForbiddenException('Usuário não autenticado ou sem empresa');
+      throw new ForbiddenException('User not authenticated or without company');
     }
 
     const hasActiveSubscription =
@@ -23,7 +28,7 @@ export class SubscriptionGuard implements CanActivate {
 
     if (!hasActiveSubscription) {
       throw new ForbiddenException(
-        'Assinatura inativa. Atualize seu plano para continuar usando o serviço.',
+        'Inactive subscription. Update your plan to continue using the service.',
       );
     }
 

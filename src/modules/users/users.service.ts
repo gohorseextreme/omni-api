@@ -25,15 +25,30 @@ export class UsersService {
     private readonly ticketsService: TicketsService,
   ) {}
 
+  /**
+   * Finds a user by email
+   * @param email Email
+   * @returns Promise<User>
+   */
   async findOneByEmail(email: string) {
     return await this.userRepository.findOne({
       where: {
         email,
       },
-      relations: ['company', 'company.subscription'],
+      relations: [
+        'company',
+        'company.subscription',
+        'company.subscription.usageTrackings',
+      ],
     });
   }
 
+  /**
+   * Creates a user
+   * @param createUserDto Create user DTO
+   * @param companyId Company ID
+   * @returns Promise<User>
+   */
   async create(createUserDto: CreateUserDto, companyId: number) {
     const saltRounds = 10;
     const hashedPassword = await bcrypt.hash(
@@ -49,6 +64,12 @@ export class UsersService {
     return user;
   }
 
+  /**
+   * Finds a user by ID
+   * @param id User ID
+   * @param companyId Company ID
+   * @returns Promise<User>
+   */
   async findOneById(id: number, companyId: number) {
     return await this.userRepository.findOne({
       where: {
@@ -58,6 +79,12 @@ export class UsersService {
     });
   }
 
+  /**
+   * Finds all users
+   * @param companyId Company ID
+   * @param findAllUsersDto Find all users DTO
+   * @returns Promise<{ users: User[]; total: number; page: number; pageSize: number }>
+   */
   async findAll(
     companyId: number,
     findAllUsersDto: FindAllUsersDto & GenericFilterDto,
@@ -79,6 +106,13 @@ export class UsersService {
     };
   }
 
+  /**
+   * Updates a user
+   * @param companyId Company ID
+   * @param id User ID
+   * @param updateUserDto Update user DTO
+   * @returns Promise<User>
+   */
   async update(companyId: number, id: string, updateUserDto: UpdateUserDto) {
     try {
       const user = await this.findOneById(Number(id), companyId);
@@ -130,7 +164,6 @@ export class UsersService {
     endDate: Date,
     teamId?: string,
   ) {
-    // Buscar tickets fechados no período especificado
     const tickets = await this.ticketsService.getTicketsAnalytics(
       {
         startDate: startDate.toISOString(),
@@ -140,7 +173,6 @@ export class UsersService {
       companyId,
     );
 
-    // Filtrar apenas tickets fechados com score válido e que têm userId
     const closedTicketsWithScore = tickets.tickets.filter(
       (ticket) =>
         ticket.status === TicketStatus.CLOSED &&
@@ -151,7 +183,6 @@ export class UsersService {
         ticket.userId !== undefined,
     );
 
-    // Agrupar tickets por userId e calcular média do score
     const userScores = closedTicketsWithScore.reduce(
       (acc, ticket) => {
         const userId = ticket.userId;
@@ -168,7 +199,6 @@ export class UsersService {
       {} as Record<number, { totalScore: number; count: number }>,
     );
 
-    // Buscar informações dos usuários e calcular score médio
     const userRankings: Array<{
       userId: number;
       name: string;
@@ -196,7 +226,6 @@ export class UsersService {
       }
     }
 
-    // Ordenar por maior score médio e retornar os top 10
     return userRankings
       .sort((a, b) => b.averageScore - a.averageScore)
       .slice(0, 10);
