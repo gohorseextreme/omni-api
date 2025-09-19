@@ -407,7 +407,6 @@ export class SubscriptionService {
 
     let subscription: SubscriptionEntity | undefined;
     for (const event of buffer.events) {
-      this.logger.log(`Processing event: ${event.type}`);
       switch (event.type) {
         case 'payment_intent.succeeded':
           if (subscription) {
@@ -424,10 +423,6 @@ export class SubscriptionService {
           }
           break;
         case 'checkout.session.completed':
-          this.logger.log(
-            'checkout.session.completed metadata:',
-            event.data.object.metadata,
-          );
           if (event.data.object.metadata?.companyId) {
             subscription = await this.handleSessionCompleted(
               event.data.object.metadata.companyId,
@@ -441,21 +436,17 @@ export class SubscriptionService {
           break;
         case 'customer.subscription.created':
           if (subscription) {
-            this.logger.log('Processing customer.subscription.created with existing subscription');
             subscription = await this.handleSubscriptionCreated(
               subscription,
               event.data.object,
             );
           } else {
-            // Buscar subscription pelo stripeSubscriptionId
-            this.logger.log(`customer.subscription.created: Searching subscription by stripeSubscriptionId: ${event.data.object.id}`);
             const foundSubscription = await this.subscriptionRepository.findOne({
               where: { stripeSubscriptionId: event.data.object.id },
               relations: ['usageTrackings'],
             });
             
             if (foundSubscription) {
-              this.logger.log(`Found subscription for company: ${foundSubscription.companyId}`);
               subscription = await this.handleSubscriptionCreated(
                 foundSubscription,
                 event.data.object,
