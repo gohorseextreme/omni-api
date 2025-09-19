@@ -10,8 +10,6 @@ import Stripe from 'stripe';
 export class StripeService {
   private readonly stripe: Stripe;
   private readonly logger = new Logger(StripeService.name);
-  private readonly PROFESSIONAL_PRICE_ID = process.env.PROFESSIONAL_PRICE_ID;
-  private readonly ENTERPRISE_PRICE_ID = process.env.ENTERPRISE_PRICE_ID;
 
   constructor() {
     this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
@@ -90,7 +88,7 @@ export class StripeService {
   ): Promise<Stripe.Checkout.Session> {
     try {
       return await this.stripe.checkout.sessions.create({
-        success_url: 'https://vertify.com.br/sign-in',
+        success_url: `${process.env.FRONTEND_URL}/sign-in`,
         mode: 'subscription',
         line_items: [
           {
@@ -116,9 +114,9 @@ export class StripeService {
   private getPriceId(planType: PlanType) {
     switch (planType) {
       case PlanType.PROFESSIONAL:
-        return this.PROFESSIONAL_PRICE_ID;
+        return process.env.PROFESSIONAL_PRICE_ID;
       case PlanType.ENTERPRISE:
-        return this.ENTERPRISE_PRICE_ID;
+        return process.env.ENTERPRISE_PRICE_ID;
     }
   }
 }
