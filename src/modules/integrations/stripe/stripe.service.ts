@@ -114,9 +114,9 @@ export class StripeService {
   private getPriceId(planType: PlanType) {
     switch (planType) {
       case PlanType.PROFESSIONAL:
-        return process.env.PROFESSIONAL_PRICE_ID;
+        return process.env.STRIPE_PROFESSIONAL_PRICE_ID;
       case PlanType.ENTERPRISE:
-        return process.env.ENTERPRISE_PRICE_ID;
+        return process.env.STRIPE_ENTERPRISE_PRICE_ID;
     }
   }
 }
