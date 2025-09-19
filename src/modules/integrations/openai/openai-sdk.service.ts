@@ -1,4 +1,8 @@
-import { TicketMessage, TicketMessageSender } from '@entities/ticket-message.entity';
+import {
+  TicketMessage,
+  TicketMessageSender,
+} from '@entities/ticket-message.entity';
+import { TicketPriorityLevel } from '@entities/ticket.entity';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
@@ -159,9 +163,13 @@ export class OpenAISDKService {
       this.logger.log(`Transcrevendo áudio: ${request.fileName}`);
 
       const transcription = await this.openai.audio.transcriptions.create({
-        file: new File([request.audioBuffer], request.fileName, {
-          type: 'audio/ogg',
-        }),
+        file: new File(
+          [new Uint8Array(request.audioBuffer)],
+          request.fileName,
+          {
+            type: 'audio/ogg',
+          },
+        ),
         model: request.model || 'whisper-1',
         language: request.language || 'pt',
       });
@@ -261,55 +269,52 @@ export class OpenAISDKService {
    */
   async generateSuggestions(ticketMessage: TicketMessage[]): Promise<string> {
     const hasConversationHistory = ticketMessage && ticketMessage.length > 0;
-    
+
     let prompt: string;
-    
+
     if (hasConversationHistory) {
       const conversationHistory = ticketMessage
         .map((message) => {
-          const isFromCustomer = message.senderType === TicketMessageSender.CUSTOMER;
+          const isFromCustomer =
+            message.senderType === TicketMessageSender.CUSTOMER;
           const sender = isFromCustomer ? 'Cliente' : 'Atendente';
           return `${sender}: ${message.message}`;
         })
         .join('\n');
 
-      prompt = `Você é um assistente especializado em atendimento ao cliente. Analise o histórico completo da conversa abaixo e gere EXATAMENTE 3 sugestões de respostas que o ATENDENTE deve enviar para o CLIENTE.
+      prompt = `Analise a conversa e sugira 3 respostas práticas para o atendente.
 
-IMPORTANTE: As sugestões são sempre para o ATENDENTE responder, NUNCA para o cliente!
-
-HISTÓRICO DA CONVERSA:
+CONVERSA:
 ${conversationHistory}
 
-INSTRUÇÕES:
-- Gere EXATAMENTE 3 sugestões numeradas (1., 2., 3.)
-- As sugestões são mensagens que o ATENDENTE enviará para o CLIENTE
-- Mantenha um tom profissional, cordial e empático do ponto de vista do atendente
-- Considere o que o cliente disse por último para dar continuidade natural
-- Se houver uma pergunta do cliente, pelo menos uma sugestão deve responder diretamente
-- Varie o tipo de resposta: uma mais direta, uma mais detalhada, uma mais empática
-- Cada sugestão deve ter entre 15 a 50 palavras
-- Use português brasileiro
-- Escreva sempre na primeira pessoa do atendente (eu/nós) se dirigindo ao cliente (você)
+REGRAS IMPORTANTES:
+- NUNCA invente produtos, preços ou informações específicas
+- Base-se apenas no que foi dito na conversa
+- Foque em ações práticas: perguntar detalhes, oferecer ajuda, resolver problemas
+- Seja específico ao contexto da última mensagem do cliente
+
+EVITE:
+- Frases genéricas como "Como posso ajudar?"
+- Inventar soluções sem base na conversa  
+- Repetir informações já ditas
+
+FOQUE EM:
+- Perguntas específicas para entender melhor o problema
+- Próximos passos práticos
+- Confirmações ou esclarecimentos necessários
 
 FORMATO DE RESPOSTA:
 1. [primeira sugestão]
-2. [segunda sugestão] 
+2. [segunda sugestão]
 3. [terceira sugestão]`;
-
     } else {
-      prompt = `Você é um assistente especializado em atendimento ao cliente. O atendimento está INICIANDO AGORA (sem mensagens anteriores). Gere EXATAMENTE 3 sugestões de mensagens de abertura/boas-vindas que o ATENDENTE deve enviar para o CLIENTE.
+      prompt = `Gere 3 mensagens de abertura práticas para o atendente.
 
-IMPORTANTE: As sugestões são sempre para o ATENDENTE enviar, NUNCA para o cliente!
-
-INSTRUÇÕES:
-- Gere EXATAMENTE 3 sugestões numeradas (1., 2., 3.)
-- As sugestões são mensagens de abertura/boas-vindas que o ATENDENTE enviará para o CLIENTE
-- Mantenha um tom profissional, cordial e acolhedor do ponto de vista do atendente
-- Varie o estilo: uma mais formal, uma mais calorosa, uma mais prática
-- Cada sugestão deve convidar o cliente a explicar sua necessidade
-- Cada sugestão deve ter entre 15 a 40 palavras
-- Use português brasileiro
-- Escreva sempre na primeira pessoa do atendente (eu/nós) se dirigindo ao cliente (você)
+REGRAS:
+- Seja direto e útil
+- Evite clichês como "Como posso ajudar?"
+- Foque em descobrir a necessidade real do cliente
+- Varie a abordagem: direta, empática, prática
 
 FORMATO DE RESPOSTA:
 1. [primeira sugestão]
@@ -321,5 +326,77 @@ FORMATO DE RESPOSTA:
       prompt,
       model: 'gpt-5-mini-2025-08-07',
     });
+  }
+
+  /**
+   * Gera nível de prioridade para um ticket baseado no contexto das mensagens
+   * @param currentPriority - Prioridade atual do ticket
+   * @param ticketMessages - Mensagens do ticket para análise de contexto
+   * @returns Nível de prioridade gerado pela IA
+   */
+  async generateTicketPriority(
+    currentPriority: TicketPriorityLevel | null,
+    ticketMessages: TicketMessage[],
+  ): Promise<TicketPriorityLevel> {
+    try {
+      // Construir histórico da conversa
+      const conversationHistory = ticketMessages
+        .map((message) => {
+          const isFromCustomer =
+            message.senderType === TicketMessageSender.CUSTOMER;
+          const sender = isFromCustomer ? 'Cliente' : 'Atendente';
+          return `${sender}: ${message.message}`;
+        })
+        .join('\n');
+
+      const currentPriorityText = currentPriority
+        ? `A prioridade atual do ticket é: ${currentPriority}`
+        : 'Este ticket ainda não possui prioridade definida.';
+
+      const prompt = `Analise a conversa e defina a prioridade do ticket.
+
+${currentPriorityText}
+
+CONVERSA:
+${conversationHistory}
+
+PRIORIDADES:
+LOW: Informações básicas, dúvidas simples, elogios
+MEDIUM: Solicitações padrão, problemas menores
+HIGH: Problemas importantes, reclamações, urgências
+CRITICAL: Emergências, clientes muito insatisfeitos, falhas graves
+
+Responda apenas: LOW, MEDIUM, HIGH ou CRITICAL`;
+
+      const response = await this.generateText({
+        prompt,
+        model: 'gpt-5-mini-2025-08-07',
+      });
+
+      // Extrair e validar a resposta
+      const priorityText = response.trim().toUpperCase();
+
+      // Validar se a resposta é um valor válido do enum
+      if (
+        Object.values(TicketPriorityLevel).includes(
+          priorityText as TicketPriorityLevel,
+        )
+      ) {
+        this.logger.log(`Prioridade gerada com sucesso: ${priorityText}`);
+        return priorityText as TicketPriorityLevel;
+      } else {
+        this.logger.warn(
+          `Resposta inválida da IA para prioridade: ${priorityText}. Usando MEDIUM como fallback.`,
+        );
+        return TicketPriorityLevel.MEDIUM;
+      }
+    } catch (error) {
+      this.logger.error(
+        `Erro ao gerar prioridade do ticket: ${error.message}`,
+        error.stack,
+      );
+      // Em caso de erro, retorna prioridade média como fallback
+      return TicketPriorityLevel.MEDIUM;
+    }
   }
 }
