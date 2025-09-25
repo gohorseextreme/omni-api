@@ -569,10 +569,6 @@ export class SubscriptionService {
       where: [
         {
           status: SubscriptionStatus.ACTIVE,
-          trialEnd: LessThan(now),
-        },
-        {
-          status: SubscriptionStatus.ACTIVE,
           currentPeriodEnd: LessThan(now),
         },
       ],

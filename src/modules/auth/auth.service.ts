@@ -151,6 +151,7 @@ export class AuthService {
       phone: user.phone,
       areaId: user.areaId,
       companyId: user.companyId,
+      profilePicture: user.profilePicture,
       company: user.company,
       subscription: user.company.subscription,
     };
@@ -228,6 +229,22 @@ export class AuthService {
       recoverPasswordDto.password,
     );
     return { message: 'Senha atualizada com sucesso' };
+  }
+
+  /**
+   * Get profile
+   * @param user - The user
+   * @returns The user
+   */
+  async getProfile(user: User | null) {
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+    user = await this.usersService.findOneById(user.id, user.companyId);
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+    return user;
   }
 
   /**

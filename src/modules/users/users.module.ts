@@ -8,6 +8,7 @@ import { ConfigModule } from '@nestjs/config';
 import { TicketsModule } from '@modules/tickets/tickets.module';
 import { PageService } from '@utils/services/page.service';
 import { SubscriptionModule } from '@modules/subscription/subscription.module';
+import { S3Service } from '@config/s3.service';
 
 @Module({
   imports: [
@@ -17,7 +18,7 @@ import { SubscriptionModule } from '@modules/subscription/subscription.module';
     forwardRef(() => TicketsModule),
     SubscriptionModule
   ],
-  providers: [UsersService, PageService],
+  providers: [UsersService, PageService, S3Service],
   controllers: [UsersController],
   exports: [UsersService],
 })

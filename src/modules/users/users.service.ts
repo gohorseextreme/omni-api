@@ -15,6 +15,8 @@ import { PageService } from '@utils/services/page.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { TicketsService } from '@modules/tickets/tickets.service';
 import { TicketStatus } from '@entities/ticket.entity';
+import { S3Service } from '@config/s3.service';
+import { UploadFileDto } from '@modules/teams/dto/upload-image.dto';
 @Injectable()
 export class UsersService {
   constructor(
@@ -23,6 +25,7 @@ export class UsersService {
     private readonly pageService: PageService,
     @Inject(forwardRef(() => TicketsService))
     private readonly ticketsService: TicketsService,
+    private readonly s3Service: S3Service,
   ) {}
 
   /**
@@ -76,6 +79,11 @@ export class UsersService {
         id,
         companyId,
       },
+      relations: [
+        'company',
+        'company.subscription',
+        'company.subscription.usageTrackings',
+      ],
     });
   }
 
@@ -240,5 +248,37 @@ export class UsersService {
     const saltRounds = 10;
     const hashedPassword = await bcrypt.hash(password, saltRounds);
     await this.userRepository.update(id, { password: hashedPassword });
+  }
+
+  /**
+   * Faz upload de imagem de perfil do usuário para o S3 e salva a URL
+   * @param companyId ID da empresa
+   * @param id ID do usuário
+   * @param file Arquivo recebido pelo FileInterceptor
+   * @returns Objeto com a URL da imagem { url }
+   */
+  async uploadImage(
+    companyId: number,
+    id: string,
+    file: UploadFileDto,
+  ): Promise<{ url: string }> {
+    const user = await this.findOneById(Number(id), companyId);
+    if (!user) {
+      throw new NotFoundException('Usuário não encontrado');
+    }
+
+    const s3Url = await this.s3Service.uploadFile({
+      originalname: file.originalname,
+      buffer: file.buffer,
+      mimetype: file.mimetype,
+      size: file.size,
+    });
+
+    await this.userRepository.save({
+      ...user,
+      profilePicture: s3Url,
+    });
+
+    return { url: s3Url };
   }
 }
