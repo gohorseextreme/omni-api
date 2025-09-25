@@ -18,6 +18,7 @@ import { SubscriptionModule } from '@modules/subscription/subscription.module';
 import { StripeModule } from '@modules/integrations/stripe/stripe.module';
 import { MailerliteModule } from '@modules/integrations/mailerlite/mailerlite.module';
 import { PageService } from '@utils/services/page.service';
+import { S3Service } from '@config/s3.service';
 @Module({
   imports: [
     ConfigModule,
@@ -39,7 +40,13 @@ import { PageService } from '@utils/services/page.service';
     }),
     TypeOrmModule.forFeature([User, Company, ForgotPasswordToken]),
   ],
-  providers: [AuthService, UsersService, CompaniesService, PageService],
+  providers: [
+    AuthService,
+    UsersService,
+    CompaniesService,
+    PageService,
+    S3Service,
+  ],
   controllers: [AuthController],
   exports: [AuthService],
 })

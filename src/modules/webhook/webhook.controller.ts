@@ -89,15 +89,10 @@ export class WebhookController {
       payload,
     );
 
-    // Usar customer_id como chave comum para agrupar eventos relacionados
     let bufferKey = stripeEvent.request?.idempotency_key || signature;
-    
-    // Se o evento tem customer_id, usar ele como chave para agrupar todos os eventos relacionados
     if ('customer' in stripeEvent.data.object && stripeEvent.data.object.customer) {
       bufferKey = `customer-${stripeEvent.data.object.customer}`;
     }
-    
-    console.log(`Event ${stripeEvent.type} using bufferKey: ${bufferKey}`);
 
     if (this.eventsBuffer.has(bufferKey)) {
       const buffer = this.eventsBuffer.get(bufferKey);

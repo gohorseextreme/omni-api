@@ -99,6 +99,7 @@ export class StripeService {
         metadata: {
           companyId: companyId.toString(),
         },
+        allow_promotion_codes: true,
       });
     } catch (error) {
       this.logger.error(error.message);

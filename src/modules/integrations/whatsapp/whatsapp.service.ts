@@ -28,10 +28,11 @@ interface CreateInstanceRequestConfig
 export class IntegrationWhatsappService {
   private whatsappApiUrl: string = 'https://whatsapp-api.vertify.com.br';
   private whatsAppApiKey: string = '429683C4C977415CAAFCCE10F7D57E11';
-  private whatsAppApiWebhook: string =
-    'https://dac121622b89.ngrok-free.app/webhook/whatsapp-api';
+  private whatsAppApiWebhook: string;
 
-  constructor() {}
+  constructor() {
+    this.whatsAppApiWebhook = process.env.BASE_URL + '/webhook/whatsapp-api';
+  }
 
   /**
    * Cria uma instância
@@ -411,9 +412,15 @@ export class IntegrationWhatsappService {
   ): Promise<SendMediaResponse | undefined> {
     try {
       // Log do payload para debug
-      console.log('Payload enviado para sendMedia:', JSON.stringify(sendMediaDto, null, 2));
-      console.log('URL:', `${this.whatsappApiUrl}/message/sendMedia/${instanceName}`);
-      
+      console.log(
+        'Payload enviado para sendMedia:',
+        JSON.stringify(sendMediaDto, null, 2),
+      );
+      console.log(
+        'URL:',
+        `${this.whatsappApiUrl}/message/sendMedia/${instanceName}`,
+      );
+
       const { data } = await axios.post(
         `${this.whatsappApiUrl}/message/sendMedia/${instanceName}`,
         sendMediaDto,
@@ -428,7 +435,10 @@ export class IntegrationWhatsappService {
     } catch (error) {
       console.error('Erro ao enviar mídia:', error);
       if (error.response?.data) {
-        console.error('Resposta da API:', JSON.stringify(error.response.data, null, 2));
+        console.error(
+          'Resposta da API:',
+          JSON.stringify(error.response.data, null, 2),
+        );
       }
       throw error;
     }
