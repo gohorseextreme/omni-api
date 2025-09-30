@@ -250,6 +250,6 @@ export class CustomersService {
       await s3Service.deleteFile(customer.profilePicture);
     }
 
-    return await this.customerRepository.delete(parseInt(id));
+    return await this.customerRepository.softDelete(parseInt(id));
   }
 }
